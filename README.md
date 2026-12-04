@@ -114,8 +114,33 @@ auto 0,120; Rayleigh Z = 31,72; pendenze stagionali +0,750 (Autunno), -0,677
 Due avvertenze. Le classi di rango sono costruite con i ranghi di `PROC RANK` e la
 formula esplicita `floor((rango - 1) * 4 / n) + 1`, la stessa del quaderno: usando
 `PROC RANK GROUPS=4` SAS applica la propria ripartizione e con i pareggi puo
-spostare qualche osservazione. Le sezioni 6-13 del quaderno non sono ancora in SAS:
-cluster, PCA e modello multiplo sono il passo successivo, e due analisi
-(silhouette e parallel analysis) non hanno un equivalente diretto in SAS 9.4. Gli output salvati vengono da una sola esecuzione lineare (i
+spostare qualche osservazione. ## Programma SAS supplementare (`analisi_supplementare.sas`)
+
+Le sezioni 6 e 9-13 del quaderno sono tradotte in un secondo programma autonomo,
+con le stesse due macro variabili in testa (`cartella` e `destinazione`).
+
+| sezione del quaderno | come e tradotta |
+|---|---|
+| 6. regressione del PM10 sul vento | `PROC REG` con `CLB DW ACOV HCCMETHOD=3`, Breusch-Pagan ricostruito dalla regressione ausiliaria, robustezza senza le 8 ore censurate |
+| 9. modello multiplo | `PROC REG` con `VIF STB`, quattro prove `TEST` annidate, `exp(b)` meno 1 ricavato da `OUTEST`, correlazioni semplici per il confronto |
+| 10. fine settimana | indicatrice ricavata da `WEEKDAY`, `PROC NPAR1WAY`, modello con e senza indicatrice, sei indicatrici di mese, AIC e BIC ricostruiti sulla log-verosimiglianza |
+| 11. interazione | variabili centrate con le medie del campione, prodotto, prova F, effetto del traffico secondo il vento |
+| 12. robustezza | `PROC SURVEYREG` con `CLUSTER giorno` e prove di Wald, `SPEC` per il RESET, `DW`, `INFLUENCE`, Jarque-Bera dai momenti, autocorrelazione sulle sole ore consecutive |
+| 13. limiti | copertura, mesi assenti, probabilita della restrizione calcolata sul calendario, censura ed episodi |
+
+Numeri da ritrovare: \(\chi^2\) di Breusch-Pagan 8,91 con p 0,0028; AIC e BIC dei tre
+modelli 1214,99 e 1252,92, 1182,85 e 1224,99, 1135,74 e 1203,18; Jarque-Bera 5,30 con
+p 0,0708; effetto del traffico fra +3,4 per cento (vento 1) e +81,1 per cento (vento
+9); raddoppiare le auto +18,2 per cento; probabilita della restrizione \(10^{-67}\) e
+\(10^{-109}\).
+
+**Tre cose dichiarate come assenti, per non far finta che ci siano.** Gli errori
+standard HAC alla Newey-West non hanno una procedura nativa in SAS 9.4 (`PROC REG`
+offre HC0-HC3, `PROC SURVEYREG` gli errori a grappolo): nel programma c e la versione
+a grappolo, che e anche la piu prudente. Il test di Breusch-Godfrey non e nativo: al
+suo posto c e l'autocorrelazione fra le ore davvero consecutive, che il quaderno
+considera comunque la misura piu onesta. La sezione 7 (cluster) e la sezione 8 (PCA)
+richiedono `PROC CLUSTER`, `PROC FACTOR` e due pezzi scritti a mano, silhouette e
+indice ARI: sono il passo successivo, in un terzo file. Gli output salvati vengono da una sola esecuzione lineare (i
 contatori vanno da 1 a 48) e il file `TRAFFIC.docx` della consegna non e
 versionato: il quaderno lo cita, non lo incorpora.
