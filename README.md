@@ -114,7 +114,9 @@ auto 0,120; Rayleigh Z = 31,72; pendenze stagionali +0,750 (Autunno), -0,677
 Due avvertenze. Le classi di rango sono costruite con i ranghi di `PROC RANK` e la
 formula esplicita `floor((rango - 1) * 4 / n) + 1`, la stessa del quaderno: usando
 `PROC RANK GROUPS=4` SAS applica la propria ripartizione e con i pareggi puo
-spostare qualche osservazione. ## Programma SAS supplementare (`analisi_supplementare.sas`)
+spostare qualche osservazione.
+
+## Programma SAS supplementare (`analisi_supplementare.sas`)
 
 Le sezioni 6 e 9-13 del quaderno sono tradotte in un secondo programma autonomo,
 con le stesse due macro variabili in testa (`cartella` e `destinazione`).
@@ -139,8 +141,55 @@ standard HAC alla Newey-West non hanno una procedura nativa in SAS 9.4 (`PROC RE
 offre HC0-HC3, `PROC SURVEYREG` gli errori a grappolo): nel programma c e la versione
 a grappolo, che e anche la piu prudente. Il test di Breusch-Godfrey non e nativo: al
 suo posto c e l'autocorrelazione fra le ore davvero consecutive, che il quaderno
-considera comunque la misura piu onesta. La sezione 7 (cluster) e la sezione 8 (PCA)
-richiedono `PROC CLUSTER`, `PROC FACTOR` e due pezzi scritti a mano, silhouette e
-indice ARI: sono il passo successivo, in un terzo file. Gli output salvati vengono da una sola esecuzione lineare (i
+considera comunque la misura piu onesta.
+
+## Programma SAS di cluster e PCA (`analisi_cluster_pca.sas`)
+
+Le sezioni 7 (cluster) e 8 (PCA) sono tradotte in un terzo programma autonomo, con
+le stesse macro variabili in testa (`cartella`, `destinazione`) piu `seme` per i
+ricampionamenti e due contatori di repliche (`repliche_righe` e `repliche_giorni`,
+entrambi a 100) che si possono alzare senza toccare il resto.
+
+| sezione del quaderno | come e tradotta |
+|---|---|
+| 7. metodo e scelta di k | `PROC CLUSTER METHOD=WARD CCC PSEUDO` con la storia dei raggruppamenti, `PROC TREE NCLUSTERS=3`, profili medi per gruppo, Kruskal-Wallis e Mann-Whitney a due a due, incroci con stagione ed episodi, giorni distinti toccati da ogni gruppo |
+| 7. silhouette | scritta a mano in `PROC IML` sulla matrice completa delle distanze euclidee in nove dimensioni, per k da 2 a 6 |
+| 7. stabilita | `PROC SURVEYSELECT` con reimmissione sulle righe e senza reimmissione sull'80 per cento dei giorni, poi di nuovo Ward e average, e l'indice ARI calcolato in `PROC SQL` con la formula aggiustata |
+| 8. estrazione | `PROC FACTOR METHOD=PRIN N=5 PRIORS=ONE MSA SCREE` come output ufficiale, e in `PROC IML` autovalori, carichi, KMO, MSA, MAP di Velicer e parallel analysis di Horn con 1000 repliche |
+| 8. criteri | tabella unica con autovalori, varianza cumulata, asta spezzata, soglia della parallel analysis, Kaiser, numero di componenti tenute da ciascun criterio e test di Bartlett sulle componenti rimaste |
+| 8. lettura | comunalita a tre e cinque componenti, quota di varianza del PM10 sui piani PC1-PC2 e PC1-PC3, tabella che legge ogni componente in orari e direzioni della rosa dei venti, punteggi, quota di varianza che sta fra i gruppi sui tre piani, biplot |
+
+I carichi calcolati in `PROC IML` sono riportati con il segno che rende positivo il
+carico di valore assoluto piu grande di ogni componente. E la convenzione di numpy
+e di scikit-learn, quindi i numeri e le etichette coincidono con quelli del
+quaderno; l'output di `PROC FACTOR` puo mostrare qualche componente con i segni
+girati, che e lo stesso asse letto nel verso opposto.
+
+Numeri da ritrovare: 500 ore e 273 giorni distinti; gruppi di 174, 112 e 214 ore;
+silhouette media 0,175 con k = 2, 0,180 con k = 3 e 0,157 con k = 4, con 38 ore a
+silhouette negativa; ARI medio intorno a 0,74 per Ward e 0,18 per average togliendo
+il 20 per cento dei giorni, e intorno a 0,65 per il bootstrap sulle righe;
+autovalori 2,595, 1,613, 1,326, 0,983 e 0,702 con varianza cumulata 28,83, 46,76,
+61,49, 72,41 e 80,21 per cento; KMO 0,587 con MSA fra 0,359 e 0,757; carichi del
+logaritmo del PM10 su PC1, PC2 e PC3 pari a 0,358, 0,223 e 0,655, con 0,178 sul
+piano PC1-PC2 e 0,557 sul piano PC1-PC3; componenti tenute 3 per Kaiser, 3 per la
+parallel analysis, 0 per l'asta spezzata e 1 per il MAP; prima componente leggibile
+come le 14:45 con forza 0,83, seconda come vento da nord-est a 44 gradi con forza
+1,06, terza debole su entrambi gli assi, quarta come le 08:24 con forza 0,82,
+quinta debole; quota di varianza che sta fra i gruppi 60,59 per cento sul piano
+PC1-PC2 e 41,58 per cento sul piano PC1-PC3.
+
+**Cosa resta fuori da questo file, e perche.** La correlazione cofenetica non e
+calcolata: `PROC CLUSTER` non la stampa e ricavarla richiederebbe di risalire i nomi
+dei nodi dell'albero. Al suo posto ci sono i tre criteri nativi di SAS (CCC,
+pseudo-F e pseudo-t quadro) e, soprattutto, la silhouette e la stabilita, che il
+quaderno dichiara come la verifica che conta davvero. Il metodo di collegamento non
+e messo in gara: e dichiarato a priori (Ward, perche lo scopo e una dissezione in
+gruppi compatti), e il confronto con average serve solo a mostrare che uno dei due
+regge il ricampionamento e l'altro no.
+
+## Nota su output e file della consegna
+
+Gli output salvati nel quaderno vengono da una sola esecuzione lineare (i
 contatori vanno da 1 a 48) e il file `TRAFFIC.docx` della consegna non e
 versionato: il quaderno lo cita, non lo incorpora.
