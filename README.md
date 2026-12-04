@@ -128,11 +128,11 @@ con le stesse due macro variabili in testa (`cartella` e `destinazione`).
 | 12. robustezza | `PROC SURVEYREG` con `CLUSTER giorno` e prove di Wald, `SPEC` per il RESET, `DW`, `INFLUENCE`, Jarque-Bera dai momenti, autocorrelazione sulle sole ore consecutive |
 | 13. limiti | copertura, mesi assenti, probabilita della restrizione calcolata sul calendario, censura ed episodi |
 
-Numeri da ritrovare: \(\chi^2\) di Breusch-Pagan 8,91 con p 0,0028; AIC e BIC dei tre
+Numeri da ritrovare: chi quadro di Breusch-Pagan 8,91 con p 0,0028; AIC e BIC dei tre
 modelli 1214,99 e 1252,92, 1182,85 e 1224,99, 1135,74 e 1203,18; Jarque-Bera 5,30 con
 p 0,0708; effetto del traffico fra +3,4 per cento (vento 1) e +81,1 per cento (vento
-9); raddoppiare le auto +18,2 per cento; probabilita della restrizione \(10^{-67}\) e
-\(10^{-109}\).
+9); raddoppiare le auto +18,2 per cento; probabilita della restrizione 10^-67 e
+10^-109.
 
 **Tre cose dichiarate come assenti, per non far finta che ci siano.** Gli errori
 standard HAC alla Newey-West non hanno una procedura nativa in SAS 9.4 (`PROC REG`
