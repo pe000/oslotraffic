@@ -1,11 +1,35 @@
 options nodate nonumber ls=128 ps=66 missing='.';
 
-%let cartella = .;
+%let cartella = /home/&sysuserid;
+%let destinazione = INLINE;
+
+data _null_;
+    if fileexist("&cartella/TRAFFIC.txt") = 0 then
+        put 'ERRORE: TRAFFIC.txt non si trova in &cartella, cambiare la macro variabile cartella';
+run;
 
 filename traffic "&cartella/TRAFFIC.txt";
 
+%macro apre_ods;
+    %if %upcase(&destinazione) = FILE %then %do;
+        ods html path="&cartella" file="consegna_sas.html" style=htmlblue;
+    %end;
+    %else %do;
+        ods html5 style=htmlblue;
+    %end;
+%mend apre_ods;
+
+%macro chiude_ods;
+    %if %upcase(&destinazione) = FILE %then %do;
+        ods html close;
+    %end;
+    %else %do;
+        ods html5 close;
+    %end;
+%mend chiude_ods;
+
 ods graphics on / width=16cm;
-ods html path="&cartella" file="consegna_sas.html" style=htmlblue;
+%apre_ods;
 
 title1 'Analisi del dataset TRAFFIC, punti 1-5 della consegna';
 
@@ -487,5 +511,5 @@ quit;
 
 title;
 footnote;
-ods html close;
+%chiude_ods;
 ods graphics off;

@@ -60,10 +60,28 @@ scikit-learn.
 I cinque punti della consegna sono tradotti in un programma SAS 9.4 autonomo, che
 produce un report HTML (`consegna_sas.html`) con tabelle e grafici.
 
-Per eseguirlo basta aprire il programma, cambiare la prima riga di assegnazione
-(`%let cartella = .;`) con la cartella in cui stanno `TRAFFIC.txt` e il programma, e
-lanciarlo. I quartili usano `PCTLDEF=5`, che in SAS e il valore predefinito, quindi
-coincidono con quelli del quaderno.
+Per eseguirlo servono due file nella stessa cartella: `TRAFFIC.txt` e
+`analisi_consegna.sas`. La prima assegnazione e `%let cartella = /home/&sysuserid;`,
+cioe la home dell'utente su un SAS in ambiente Unix come SAS OnDemand for Academics;
+su Windows va cambiata in `%let cartella = C:\cartella;`. Se il percorso e sbagliato
+il programma lo dice subito, perche un `DATA _NULL_` controlla che `TRAFFIC.txt`
+esista e stampa un messaggio esplicito nel log.
+
+La seconda assegnazione e `%let destinazione = INLINE;`. Con `INLINE` le tabelle e i
+grafici compaiono dentro il notebook, che e il comportamento giusto per il kernel
+SAS di Jupyter; con `FILE` il programma scrive un report HTML
+(`consegna_sas.html`) nella stessa cartella, come serve in SAS Studio o in SAS
+Enterprise Guide.
+
+Nel kernel SAS del browser, dopo aver caricato i due file nella home, basta una
+cella:
+
+```sas
+%include "/home/nomeutente/analisi_consegna.sas";
+```
+
+I quartili usano `PCTLDEF=5`, che in SAS e il valore predefinito, quindi coincidono
+con quelli del quaderno.
 
 Cosa contiene:
 
