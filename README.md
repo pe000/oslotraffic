@@ -29,13 +29,26 @@ regressione delle due variabili di temperatura per stagione) e poi aggiunge:
   per giorno, Breusch-Pagan, Durbin-Watson e Breusch-Godfrey, Jarque-Bera,
   distanza di Cook, prova RESET, confronto dei modelli con AIC, BIC e prove F
   annidate);
-- una sezione sui limiti del campione (copertura, stagioni mancanti, anno e
-  stagione confusi, dipendenza fra le ore, censura, soglia degli episodi).
+- il benchmark algebrico della regressione del punto 5: siccome il gradiente e
+  T(25 m) - T(2 m), la temperatura a 25 m si ricava esattamente, e la pendenza
+  osservata si confronta con quella che la sola struttura di covarianza impone,
+  (rho k - 1) / (k^2 + 1 - 2 rho k);
+- una sezione sui limiti del campione (campione troncato al semestre novembre -
+  maggio con la probabilita di un campione casuale, nessun confronto con i limiti
+  di legge, copertura, anno e stagione confusi, dipendenza fra le ore, censura,
+  armoniche standardizzate separatamente).
 
 Ogni figura e preceduta da una cella di testo che dichiara cosa c'e in ascissa e
 cosa in ordinata, le celle di calcolo sono separate da quelle dei grafici e ogni
 sezione si chiude con le conclusioni.
 
+Il quaderno si apre con la provenienza dei dati: enuncia la consegna al proprio
+interno, registra l'impronta md5 e sha256 di `TRAFFIC.txt` e dichiara che la
+consegna copre ottobre 2001 - agosto 2003 mentre il campione copre solo il
+semestre novembre 2001 - maggio 2003.
+
 Per eseguirlo basta tenere `TRAFFIC.txt` nella stessa cartella del quaderno; le
 librerie usate sono numpy, pandas, matplotlib, scipy, statsmodels e
-scikit-learn.
+scikit-learn. Gli output salvati vengono da una sola esecuzione lineare (i
+contatori vanno da 1 a 45) e il file `TRAFFIC.docx` della consegna non e
+versionato: il quaderno lo cita, non lo incorpora.
