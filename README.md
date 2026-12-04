@@ -53,6 +53,51 @@ semestre novembre 2001 - maggio 2003.
 
 Per eseguirlo basta tenere `TRAFFIC.txt` nella stessa cartella del quaderno; le
 librerie usate sono numpy, pandas, matplotlib, scipy, statsmodels e
-scikit-learn. Gli output salvati vengono da una sola esecuzione lineare (i
+scikit-learn.
+
+## Programma SAS (`analisi_consegna.sas`)
+
+I cinque punti della consegna sono tradotti in un programma SAS 9.4 autonomo, che
+produce un report HTML (`consegna_sas.html`) con tabelle e grafici.
+
+Per eseguirlo basta aprire il programma, cambiare la prima riga di assegnazione
+(`%let cartella = .;`) con la cartella in cui stanno `TRAFFIC.txt` e il programma, e
+lanciarlo. I quartili usano `PCTLDEF=5`, che in SAS e il valore predefinito, quindi
+coincidono con quelli del quaderno.
+
+Cosa contiene:
+
+- **punto 1**: lettura del file con `INFILE DLM='09'x DSD` e conversione esplicita
+  della virgola decimale, controllo di righe e valori mancanti, controllo
+  dell'ordinamento per giorno e ora, variabili derivate (data, anno, mese, stagione,
+  armoniche di direzione e ora, PM10 e auto sulla scala originale, episodio);
+- **punto 2**: `PROC MEANS` con tutti i quartili, medie geometriche, matrice di
+  correlazione con `PROC CORR`, direzione media circolare e test di Rayleigh,
+  `PROC UNIVARIATE` con test di normalita, istogrammi e nuvola PM10-vento;
+- **punto 3**: anno ricavato dal contatore dei giorni, `PROC FREQ` di anno e mese,
+  medie per anno, boxplot per anno;
+- **punto 4**: quattro classi di rango con i pari al rango medio, tabelle a incrocio
+  con chi-quadro, valori attesi, residui di Pearson e residui aggiustati calcolati
+  nella formula corretta, profili di riga e di colonna, analisi descrittiva per
+  livello, ANOVA con eta quadro, Kruskal-Wallis;
+- **punto 5**: regressione di `temp2m` su `dt_temp` per stagione con
+  `PROC REG / CLB`, la tabella compatta con n, intercetta, pendenza, errore
+  standard, t, p, IC 95 per cento e R quadro, il benchmark algebrico della
+  temperatura a 25 m, la regressione interpretabile `temp2m` su `t25`, la prova F
+  sull'uguaglianza delle pendenze e la diagnostica dei residui.
+
+I numeri da ritrovare nel log, per verificare che il programma giri sui dati
+giusti: 500 ore; classi del gradiente 141, 108, 124 e 127; chi-quadro 26,14
+(temperatura), 57,80 (gradiente) e 39,19 (vento), con V di Cramer 0,132, 0,196 e
+0,162; celle oltre la soglia di Bonferroni 1, 4 e 2; eta quadro della ANOVA delle
+auto 0,120; Rayleigh Z = 31,72; pendenze stagionali +0,750 (Autunno), -0,677
+(Inverno) e -2,409 (Primavera), con R quadro 0,039, 0,010 e 0,282.
+
+Due avvertenze. Le classi di rango sono costruite con i ranghi di `PROC RANK` e la
+formula esplicita `floor((rango - 1) * 4 / n) + 1`, la stessa del quaderno: usando
+`PROC RANK GROUPS=4` SAS applica la propria ripartizione e con i pareggi puo
+spostare qualche osservazione. Le sezioni 6-13 del quaderno non sono ancora in SAS:
+cluster, PCA e modello multiplo sono il passo successivo, e due analisi
+(silhouette e parallel analysis) non hanno un equivalente diretto in SAS 9.4. Gli output salvati vengono da una sola esecuzione lineare (i
 contatori vanno da 1 a 48) e il file `TRAFFIC.docx` della consegna non e
 versionato: il quaderno lo cita, non lo incorpora.
