@@ -1,0 +1,515 @@
+options nodate nonumber ls=128 ps=66 missing='.';
+
+%let cartella = /home/&sysuserid;
+%let destinazione = INLINE;
+
+data _null_;
+    if fileexist("&cartella/TRAFFIC.txt") = 0 then
+        put 'ERRORE: TRAFFIC.txt non si trova in &cartella, cambiare la macro variabile cartella';
+run;
+
+filename traffic "&cartella/TRAFFIC.txt";
+
+%macro apre_ods;
+    %if %upcase(&destinazione) = FILE %then %do;
+        ods html path="&cartella" file="consegna_sas.html" style=htmlblue;
+    %end;
+    %else %do;
+        ods html5 style=htmlblue;
+    %end;
+%mend apre_ods;
+
+%macro chiude_ods;
+    %if %upcase(&destinazione) = FILE %then %do;
+        ods html close;
+    %end;
+    %else %do;
+        ods html5 close;
+    %end;
+%mend chiude_ods;
+
+ods graphics on / width=16cm;
+%apre_ods;
+
+title1 'Analisi del dataset TRAFFIC, punti 1-5 della consegna';
+
+data work.grezzo;
+    infile traffic dlm='09'x dsd truncover lrecl=32767;
+    length c1-c8 $32;
+    input c1-c8;
+    array testo[8] $ c1-c8;
+    array numero[8] log_pm10 log_auto temp2m vento dt_temp dir ora giorno;
+    do k = 1 to 8;
+        testo[k] = compress(testo[k], '0123456789,.-', 'k');
+        numero[k] = input(tranwrd(testo[k], ',', '.'), best32.);
+    end;
+    drop k c1-c8;
+    if missing(log_pm10) and missing(giorno) then delete;
+    id = _n_;
+run;
+
+title2 'Punto 1: righe lette, valori mancanti, minimo e massimo di ogni colonna';
+proc means data=work.grezzo n nmiss min max mean maxdec=3;
+    var log_pm10 log_auto temp2m vento dt_temp dir ora giorno;
+run;
+
+proc sort data=work.grezzo out=work.ordinato;
+    by giorno ora;
+run;
+
+data _null_;
+    set work.ordinato end=fine;
+    if id ne _n_ then spostate + 1;
+    if fine then put 'NOTA: ore lette ' _n_ ', righe che cambiano posizione con l ordinamento per giorno e ora: ' spostate;
+run;
+
+data work.traffic;
+    set work.ordinato;
+    length stagione $9;
+    data_mis = '01OCT2001'd + (giorno - 1);
+    anno = year(data_mis);
+    mese = month(data_mis);
+    if mese in (12, 1, 2) then stagione = 'Inverno';
+    else if mese in (3, 4, 5) then stagione = 'Primavera';
+    else if mese in (6, 7, 8) then stagione = 'Estate';
+    else stagione = 'Autunno';
+    seno = sin(dir * constant('pi') / 180);
+    coseno = cos(dir * constant('pi') / 180);
+    seno_ora = sin((ora - 1) * constant('pi') / 12);
+    coseno_ora = cos((ora - 1) * constant('pi') / 12);
+    pm10 = exp(log_pm10);
+    auto = exp(log_auto);
+    scarto = abs(pm10 - round(pm10));
+    episodio = (pm10 > 100);
+    label log_pm10 = 'logaritmo del PM10'
+          log_auto = 'logaritmo delle auto passate'
+          temp2m = 'temperatura a 2 m (gradi C)'
+          vento = 'velocita del vento (metri al secondo)'
+          dt_temp = 'gradiente 25 m - 2 m (gradi C)'
+          dir = 'direzione di provenienza del vento (gradi)'
+          ora = 'ora del giorno'
+          giorno = 'numero del giorno dal 1 ottobre 2001'
+          data_mis = 'data ricavata dal numero del giorno'
+          stagione = 'stagione'
+          seno = 'seno della direzione (vento da est +1, da ovest -1)'
+          coseno = 'coseno della direzione (vento da nord +1, da sud -1)'
+          seno_ora = 'seno dell ora (ore 6 +1, ore 18 -1)'
+          coseno_ora = 'coseno dell ora (mezzanotte +1, mezzogiorno -1)'
+          pm10 = 'PM10 (microgrammi per metro cubo)'
+          auto = 'auto passate in un ora'
+          scarto = 'scarto del PM10 dal numero intero'
+          episodio = '1 se il PM10 supera 100';
+run;
+
+title2 'Punto 1: prime righe con le variabili derivate';
+proc print data=work.traffic(obs=6) noobs label;
+    var id giorno data_mis anno mese stagione log_pm10 pm10 log_auto auto episodio;
+run;
+
+title2 'Punto 2: analisi descrittiva delle colonne del file, quartili con PCTLDEF=5';
+proc means data=work.traffic n nmiss mean std min q1 median q3 max skewness kurtosis maxdec=3;
+    var log_pm10 log_auto temp2m vento dt_temp dir ora giorno;
+run;
+
+title2 'Punto 2: PM10 e auto sulla scala originale, con i quartili';
+proc means data=work.traffic n mean std min q1 median q3 max maxdec=1;
+    var pm10 auto;
+run;
+
+proc means data=work.traffic noprint;
+    var log_pm10 log_auto;
+    output out=work.medie_log(drop=_type_ _freq_) mean=media_log_pm10 media_log_auto;
+run;
+
+data work.geometriche;
+    set work.medie_log;
+    pm10_geometrico = exp(media_log_pm10);
+    auto_geometriche = exp(media_log_auto);
+    label pm10_geometrico = 'media geometrica del PM10'
+          auto_geometriche = 'media geometrica delle auto';
+run;
+
+title2 'Punto 2: le medie geometriche, cioe i valori tipici del PM10 e del traffico';
+proc print data=work.geometriche noobs label;
+    var pm10_geometrico auto_geometriche;
+run;
+
+title2 'Punto 2: matrice di correlazione di Pearson fra le cinque variabili lineari';
+proc corr data=work.traffic pearson nosimple;
+    var log_pm10 log_auto temp2m vento dt_temp;
+run;
+
+proc means data=work.traffic noprint;
+    var seno coseno;
+    output out=work.circ(drop=_type_) mean=media_seno media_coseno;
+run;
+
+data work.circolare;
+    set work.circ;
+    r_bar = sqrt(media_seno**2 + media_coseno**2);
+    mu = atan2(media_seno, media_coseno) * 180 / constant('pi');
+    if mu < 0 then mu = mu + 360;
+    z_rayleigh = _freq_ * r_bar**2;
+    p_rayleigh = exp(-z_rayleigh);
+    label r_bar = 'lunghezza risultante (0 direzioni sparse, 1 una sola direzione)'
+          mu = 'direzione media circolare (gradi di provenienza)'
+          z_rayleigh = 'statistica di Rayleigh'
+          p_rayleigh = 'p del test di Rayleigh';
+run;
+
+title2 'Punto 2: direzione del vento come angolo, direzione media e test di Rayleigh';
+proc print data=work.circolare noobs label;
+    var r_bar mu z_rayleigh p_rayleigh;
+    format p_rayleigh pvalue8.4;
+run;
+
+title2 'Punto 2: forma della distribuzione del PM10, grezzo e in logaritmo';
+proc univariate data=work.traffic normal;
+    var pm10 log_pm10;
+    histogram pm10 / normal;
+    histogram log_pm10 / normal;
+run;
+
+title2 'Punto 2: istogramma del PM10 con la curva normale sovrapposta';
+proc sgplot data=work.traffic;
+    histogram pm10 / binwidth=10;
+    density pm10 / type=normal;
+    xaxis label='PM10 (microgrammi per metro cubo)';
+run;
+
+title2 'Punto 2: PM10 contro velocita del vento';
+proc sgplot data=work.traffic;
+    scatter x=vento y=pm10 / markerattrs=(size=4);
+    xaxis label='velocita del vento (metri al secondo)';
+    yaxis label='PM10 (microgrammi per metro cubo)';
+run;
+
+title2 'Punto 3: la variabile anno ricavata dal numero del giorno';
+proc freq data=work.traffic;
+    tables anno anno*mese / nopercent norow nocol;
+run;
+
+title2 'Punto 3: PM10 e traffico per anno';
+proc means data=work.traffic n mean median min max maxdec=1;
+    class anno;
+    var pm10 log_pm10 auto;
+run;
+
+title2 'Punto 3: distribuzione del PM10 per anno';
+proc sgplot data=work.traffic;
+    vbox pm10 / category=anno;
+    xaxis label='anno';
+    yaxis label='PM10 (microgrammi per metro cubo)';
+run;
+
+title2 'Punto 4: ranghi con i pari al rango medio, per costruire le quattro classi';
+proc rank data=work.traffic out=work.ranghi ties=mean;
+    var temp2m dt_temp vento log_pm10;
+    ranks r_temp r_grad r_vento r_pm;
+run;
+
+data work.classi;
+    set work.ranghi nobs=n_ore;
+    classe_temp = floor((r_temp - 1) * 4 / n_ore) + 1;
+    classe_grad = floor((r_grad - 1) * 4 / n_ore) + 1;
+    classe_vento = floor((r_vento - 1) * 4 / n_ore) + 1;
+    classe_pm = floor((r_pm - 1) * 4 / n_ore) + 1;
+    drop r_temp r_grad r_vento r_pm;
+    label classe_temp = 'classe di temperatura a 2 m (1 la piu fredda)'
+          classe_grad = 'classe di gradiente (1 il piu negativo)'
+          classe_vento = 'classe di vento (1 il piu debole)'
+          classe_pm = 'classe di PM10 (1 la piu bassa)';
+run;
+
+title2 'Punto 4: numerosita delle quattro classi, attesa 141, 108, 124 e 127 per il gradiente';
+proc freq data=work.classi;
+    tables classe_temp classe_grad classe_vento classe_pm / nocum;
+run;
+
+%macro crosstab(classe=, nome=);
+
+    title2 "Punto 4: &nome contro le quattro classi di PM10, chi-quadro, attesi e residui";
+    proc freq data=work.classi;
+        tables &classe * classe_pm / chisq expected deviation cellchi2 nopercent norow nocol;
+    run;
+
+    title2 "Punto 4: profili di riga e di colonna, &nome contro PM10";
+    proc freq data=work.classi;
+        tables &classe * classe_pm / row col nocol nopercent;
+    run;
+
+    proc freq data=work.classi noprint;
+        tables &classe * classe_pm / out=work.ct_&classe expected nopercent norow nocol;
+    run;
+
+    proc sql noprint;
+        create table work.res_&classe as
+        select a.*, b.tot_riga, c.tot_col, d.n,
+               (a.count - a.expected) / sqrt(a.expected) as pearson,
+               (a.count - a.expected) /
+                   sqrt(a.expected * (1 - b.tot_riga / d.n) * (1 - c.tot_col / d.n)) as adjres
+        from (select * from work.ct_&classe) as a
+        left join (select &classe, sum(count) as tot_riga from work.ct_&classe group by &classe) as b
+            on a.&classe = b.&classe
+        left join (select classe_pm, sum(count) as tot_col from work.ct_&classe group by classe_pm) as c
+            on a.classe_pm = c.classe_pm
+        cross join (select sum(count) as n from work.ct_&classe) as d;
+    quit;
+
+    data work.res2_&classe;
+        set work.res_&classe;
+        oltre_soglia = (abs(adjres) > probit(1 - 0.05 / 96));
+        label count = 'ore osservate' expected = 'ore attese sotto indipendenza'
+              pearson = 'residuo di Pearson' adjres = 'residuo aggiustato'
+              oltre_soglia = '1 se supera la soglia di Bonferroni';
+    run;
+
+    title2 "Punto 4: &nome, residuo di Pearson e residuo aggiustato";
+    proc print data=work.res2_&classe noobs label;
+        var &classe classe_pm count expected pearson adjres oltre_soglia;
+    run;
+
+%mend crosstab;
+
+%crosstab(classe=classe_temp, nome=temperatura a 2 m);
+%crosstab(classe=classe_grad, nome=gradiente 25-2 m);
+%crosstab(classe=classe_vento, nome=vento);
+
+title2 'Punto 4: analisi descrittiva rispetto ai livelli della classe di PM10';
+proc means data=work.classi n mean std min q1 median q3 max maxdec=2;
+    class classe_pm;
+    var temp2m dt_temp vento ora log_auto auto pm10;
+run;
+
+title2 'Punto 4: analisi descrittiva rispetto ai livelli della classe di temperatura';
+proc means data=work.classi n mean std min q1 median q3 max maxdec=2;
+    class classe_temp;
+    var log_pm10 pm10 dt_temp vento log_auto auto;
+run;
+
+title2 'Punto 4: analisi descrittiva rispetto ai livelli della classe di gradiente';
+proc means data=work.classi n mean std min q1 median q3 max maxdec=2;
+    class classe_grad;
+    var log_pm10 pm10 temp2m vento log_auto auto;
+run;
+
+title2 'Punto 4: analisi della varianza delle auto fra le quattro classi di PM10';
+proc glm data=work.classi;
+    class classe_pm;
+    model auto = classe_pm;
+run;
+quit;
+
+proc means data=work.classi noprint;
+    class classe_pm;
+    var auto;
+    output out=work.aov_auto n=quante media=media css=css;
+run;
+
+proc sql noprint;
+    select css into :sst_auto from work.aov_auto where _type_ = 0;
+    select media into :media_auto from work.aov_auto where _type_ = 0;
+quit;
+
+data work.eta_auto;
+    set work.aov_auto(where=(_type_ = 1)) end=fine;
+    retain ssb 0;
+    ssb = ssb + quante * (media - &media_auto)**2;
+    if fine then do;
+        eta2 = ssb / &sst_auto;
+        gl_fra = _n_ - 1;
+        label ssb = 'somma dei quadrati fra i gruppi' eta2 = 'eta quadro della ANOVA'
+              gl_fra = 'gradi di liberta al numeratore';
+        output;
+    end;
+run;
+
+title2 'Punto 4: eta quadro dell analisi della varianza delle auto';
+proc print data=work.eta_auto noobs label;
+    var ssb gl_fra eta2;
+run;
+
+title2 'Punto 4: Kruskal-Wallis delle auto fra le quattro classi di PM10';
+proc npar1way data=work.classi wilcoxon;
+    class classe_pm;
+    var auto;
+run;
+
+title2 'Punto 4: PM10 grezzo fra le quattro classi di temperatura';
+proc glm data=work.classi;
+    class classe_temp;
+    model pm10 = classe_temp;
+run;
+quit;
+
+data work.stagioni;
+    length stagione $9;
+    input stagione $;
+    datalines;
+Inverno
+Primavera
+Estate
+Autunno
+;
+run;
+
+title2 'Punto 5: quante ore per stagione, comprese le stagioni senza osservazioni';
+proc freq data=work.traffic classdata=work.stagioni;
+    tables stagione / nocum;
+run;
+
+proc sort data=work.traffic out=work.per_stagione;
+    by stagione;
+run;
+
+title2 'Punto 5: regressione lineare di temp2m su dt_temp, una per stagione';
+proc reg data=work.per_stagione;
+    by stagione;
+    model temp2m = dt_temp / clb;
+run;
+quit;
+
+proc means data=work.per_stagione noprint;
+    by stagione;
+    var temp2m;
+    output out=work.mom_y(drop=_type_ _freq_) n=n media_y=media_y css_y=syy;
+run;
+
+proc means data=work.per_stagione noprint;
+    by stagione;
+    var dt_temp;
+    output out=work.mom_x(drop=_type_ _freq_) media_x=media_x css_x=sxx;
+run;
+
+proc corr data=work.per_stagione noprint outp=work.corr5;
+    by stagione;
+    var temp2m dt_temp;
+run;
+
+data work.r5;
+    set work.corr5;
+    if type = 'CORR' and name = 'dt_temp';
+    r = temp2m;
+    keep stagione r;
+run;
+
+proc sort data=work.r5;
+    by stagione;
+run;
+
+data work.tabella5;
+    merge work.mom_y work.mom_x work.r5;
+    by stagione;
+    sxy = r * sqrt(sxx * syy);
+    pendenza = sxy / sxx;
+    intercetta = media_y - pendenza * media_x;
+    sse = syy - pendenza * sxy;
+    mse = sse / (n - 2);
+    errore = sqrt(mse / sxx);
+    t_stud = pendenza / errore;
+    p_valore = 2 * (1 - probt(abs(t_stud), n - 2));
+    t_critico = tinv(0.975, n - 2);
+    ic_inf = pendenza - t_critico * errore;
+    ic_sup = pendenza + t_critico * errore;
+    r2 = 1 - sse / syy;
+    label intercetta = 'intercetta' pendenza = 'pendenza su dt_temp'
+          errore = 'errore standard della pendenza' t_stud = 't'
+          p_valore = 'p' ic_inf = 'IC 95 inferiore' ic_sup = 'IC 95 superiore'
+          r2 = 'R quadro';
+run;
+
+title2 'Punto 5: la tabella compatta della regressione, stagione per stagione';
+proc print data=work.tabella5 noobs label;
+    var n intercetta pendenza errore t_stud p_valore ic_inf ic_sup r2;
+    format p_valore pvalue8.4;
+run;
+
+data work.per_stagione;
+    set work.per_stagione;
+    t25 = temp2m + dt_temp;
+    label t25 = 'temperatura a 25 m ricavata: temp2m + dt_temp';
+run;
+
+proc means data=work.per_stagione noprint;
+    by stagione;
+    var temp2m;
+    output out=work.b_y(drop=_type_ _freq_) std=sd_y;
+run;
+
+proc means data=work.per_stagione noprint;
+    by stagione;
+    var t25;
+    output out=work.b_25(drop=_type_ _freq_) std=sd_25;
+run;
+
+proc corr data=work.per_stagione noprint outp=work.b_corr;
+    by stagione;
+    var temp2m t25;
+run;
+
+data work.b_r;
+    set work.b_corr;
+    if type = 'CORR' and name = 't25';
+    rho = temp2m;
+    keep stagione rho;
+run;
+
+proc sort data=work.b_r;
+    by stagione;
+run;
+
+data work.benchmark;
+    merge work.b_y work.b_25 work.b_r;
+    by stagione;
+    k = sd_25 / sd_y;
+    atteso = (rho * k - 1) / (k**2 + 1 - 2 * rho * k);
+    r2_atteso = ((rho * k - 1)**2) / (k**2 + 1 - 2 * rho * k);
+    label rho = 'correlazione fra T2 e T25' k = 'rapporto fra le deviazioni standard'
+          atteso = 'pendenza imposta dalla struttura di covarianza'
+          r2_atteso = 'R quadro atteso dalla struttura di covarianza';
+run;
+
+data work.benchmark;
+    merge work.benchmark work.tabella5(keep=stagione pendenza r2);
+    by stagione;
+run;
+
+title2 'Punto 5: la pendenza osservata e quella imposta dall algebra delle due temperature';
+proc print data=work.benchmark noobs label;
+    var stagione rho k atteso pendenza r2_atteso r2;
+run;
+
+title2 'Punto 5: la regressione interpretabile, temp2m sulla temperatura a 25 m';
+proc reg data=work.per_stagione;
+    by stagione;
+    model temp2m = t25 / clb;
+run;
+quit;
+
+title2 'Punto 5: le pendenze sono diverse fra le stagioni? Prova F sull interazione';
+proc glm data=work.per_stagione;
+    class stagione;
+    model temp2m = stagione dt_temp stagione*dt_temp / solution;
+run;
+quit;
+
+title2 'Punto 5: temp2m contro gradiente, una retta per stagione';
+proc sgplot data=work.per_stagione;
+    scatter x=dt_temp y=temp2m / group=stagione markerattrs=(size=4);
+    reg x=dt_temp y=temp2m / group=stagione;
+    xaxis label='gradiente 25 m - 2 m (gradi C)';
+    yaxis label='temperatura a 2 m (gradi C)';
+run;
+
+title2 'Punto 5: diagnostica dei residui, stagione per stagione';
+proc reg data=work.per_stagione;
+    by stagione;
+    model temp2m = dt_temp / dw influence;
+    plot rstudent.*predicted.;
+run;
+quit;
+
+title;
+footnote;
+%chiude_ods;
+ods graphics off;
