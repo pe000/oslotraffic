@@ -8,8 +8,28 @@ fra 25 e 2 metri, ora del giorno e numero del giorno.
 Il quaderno `analisi_definitiva.ipynb` ripercorre i punti della consegna
 (importazione e variabili derivate, analisi descrittiva, variabile anno, classi
 di PM10 e di temperatura con profili riga e colonna e analisi per livelli,
-regressione delle due variabili di temperatura per stagione) e aggiunge la
-regressione del PM10 sul vento, l'analisi dei cluster e la PCA.
+regressione delle due variabili di temperatura per stagione) e poi aggiunge:
+
+- la regressione del PM10 sulla velocita del vento;
+- l'analisi dei cluster con il metodo di Ward, con la scelta di k, la silhouette
+  per k da 2 a 6 e la stabilita della partizione misurata con ricampionamento
+  bootstrap (indice ARI);
+- la PCA, con il confronto dei criteri di ritenzione (Kaiser, asta spezzata,
+  parallel analysis di Horn, MAP di Velicer, test di Bartlett), l'indice KMO con
+  gli MSA per variabile, la regola dell'80 per cento della varianza, il confronto
+  dei piani due a due e la lettura delle prime cinque componenti;
+- una regressione lineare multipla che dice quali variabili spostano il PM10 a
+  parita delle altre, con beta standardizzati e VIF;
+- l'effetto del fine settimana, letto come controprova del ruolo del traffico;
+- l'interazione fra traffico e vento, cioe come il vento cambia l'effetto delle
+  auto sul PM10;
+- i controlli di robustezza del modello (errori standard HC3 e HAC,
+  Breusch-Pagan, Durbin-Watson e Breusch-Godfrey, Jarque-Bera, distanza di Cook,
+  prova RESET, confronto dei modelli con AIC, BIC e prove F annidate).
+
+Ogni figura e preceduta da una cella di testo che dichiara cosa c'e in ascissa e
+cosa in ordinata, le celle di calcolo sono separate da quelle dei grafici e ogni
+sezione si chiude con le conclusioni.
 
 Per eseguirlo basta tenere `TRAFFIC.txt` nella stessa cartella del quaderno; le
 librerie usate sono numpy, pandas, matplotlib, scipy, statsmodels e
