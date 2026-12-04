@@ -20,6 +20,10 @@ regressione delle due variabili di temperatura per stagione) e poi aggiunge:
   gli MSA per variabile, la regola dell'80 per cento della varianza, il confronto
   dei piani due a due e la lettura delle prime cinque componenti, con la
   comunalita di ogni variabile sia a tre sia a cinque componenti;
+- la direzione del vento e l'ora del giorno tradotte in parole: la rosa dei venti a
+  16 settori con il PM10 mediano per settore, il controllo che i gradi non siano
+  quantizzati, e una tabella che legge ogni componente principale in termini di
+  orario ("verso le 14:45") e di direzione ("vento da nord-est, 44 gradi");
 - una regressione lineare multipla che dice quali variabili spostano il PM10 a
   parita delle altre, con beta standardizzati e VIF;
 - l'effetto del fine settimana, letto come controprova del ruolo del traffico;
@@ -50,5 +54,5 @@ semestre novembre 2001 - maggio 2003.
 Per eseguirlo basta tenere `TRAFFIC.txt` nella stessa cartella del quaderno; le
 librerie usate sono numpy, pandas, matplotlib, scipy, statsmodels e
 scikit-learn. Gli output salvati vengono da una sola esecuzione lineare (i
-contatori vanno da 1 a 45) e il file `TRAFFIC.docx` della consegna non e
+contatori vanno da 1 a 48) e il file `TRAFFIC.docx` della consegna non e
 versionato: il quaderno lo cita, non lo incorpora.
