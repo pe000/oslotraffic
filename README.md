@@ -77,11 +77,42 @@ che l'ambiente tiene gia aperta: se il programma la chiudesse, SAS OnDemand risp
 output di SAS Studio sta in una cartella del server applicativo dove non si puo
 scrivere. Chiudendo solo la destinazione che ha aperto, il problema non si presenta.
 
-Nel codice i commenti stanno in fondo alla riga che spiegano, nella forma `* testo;`.
-Dentro `PROC IML` e `PROC SQL` usano invece la forma `/* testo */`, perche li il carattere
-`*` non e un commento: in IML e la moltiplicazione fra matrici, in SQL e un errore di
-sintassi. Nessun commento contiene apostrofi, per la ragione spiegata piu sotto: un apice
-sbilanciato apre una stringa e il commento si mangia le righe che seguono.
+Nel codice i commenti stanno in fondo alla riga che spiegano, tutti nella forma
+`/* testo */` e mai nella forma `* testo;`. Due ragioni. La prima e che il carattere `*`
+non e un commento dappertutto: in `PROC IML` e la moltiplicazione fra matrici, in `PROC SQL`
+e un errore di sintassi, quindi la forma con l asterisco avrebbe costretto a due convenzioni
+diverse nello stesso file. La seconda e che `* testo;` finisce con un punto e virgola, e
+quel punto e virgola viene riletto come fine di istruzione: se un apice e sbilanciato da
+qualche parte, i commenti con l asterisco trascinano l errore molto piu lontano di un
+commento `/* */`, che viene tolto prima ancora di essere analizzato.
+
+Nessun commento contiene apostrofi, per la ragione spiegata piu sotto: un apice
+sbilanciato apre una stringa e si mangia le righe che seguono. Il file ne ha 802, sempre
+in numero pari, e nessuna riga ne ha un numero dispari.
+
+### Il preambolo italiano di SAS Studio
+
+Se il log comincia con `NOTE: The quoted string currently being processed has become more
+than 262 bytes long`, seguito da `NOTE 49-169` su ogni `title` e da centinaia di
+`ERROR: The text expression length (65xxx) exceeds maximum length (65534)`, il programma
+non e nemmeno arrivato al compilatore: il colpevole e la riga 67 del preambolo che SAS
+Studio aggiunge da solo prima del codice, quella che in italiano dice
+`%put %bquote(NOTE: le istruzioni ODS nell'ambiente di SAS Studio ...)`. L apostrofo di
+`nell'ambiente` non e mascherato, apre una stringa che nessuno chiude, e `%bquote(` si
+mangia il resto della sottomissione: l intero file finisce in un unica espressione di
+testo, che a 65534 caratteri viene troncata. Tre prove nel log: il `%put` della riga 67
+non stampa niente, non compare neanche una nota di un passo dati, e la prima lunghezza
+tratta e 65960, cioe quasi esattamente la dimensione del file.
+
+Due rimedi, dal piu pulito:
+
+1. mettere SAS Studio in inglese (Options, General, Language) finche la riga 67 del log
+   non dice `NOTE: ODS statements in the SAS Studio environment may disable some output
+   features.` Senza apostrofo il problema non esiste;
+2. se la lingua non si puo cambiare, chiudere la sessione (riavviare il server di lavoro)
+   prima di ogni esecuzione: una sottomissione con un apice sbilanciato lascia il server
+   in uno stato da cui ogni invio successivo fallisce allo stesso modo, qualunque cosa si
+   cambi nel file.
 
 Nel kernel SAS del browser, dopo aver caricato i due file nella home, basta una
 cella:
