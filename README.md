@@ -114,10 +114,20 @@ giusti: 500 ore; classi del gradiente 141, 108, 124 e 127; chi-quadro 26,14
 auto 0,120; Rayleigh Z = 31,72; pendenze stagionali +0,750 (Autunno), -0,677
 (Inverno) e -2,409 (Primavera), con R quadro 0,039, 0,010 e 0,282.
 
-Due avvertenze. Le classi di rango sono costruite con i ranghi di `PROC RANK` e la
+Tre avvertenze. Le classi di rango sono costruite con i ranghi di `PROC RANK` e la
 formula esplicita `floor((rango - 1) * 4 / n) + 1`, la stessa del quaderno: usando
 `PROC RANK GROUPS=4` SAS applica la propria ripartizione e con i pareggi puo
 spostare qualche osservazione.
+
+I profili di riga e di colonna non si chiedono con `ROW` e `COL`: `PROC FREQ` non li
+conosce e risponde `ERROR 22-322` con una lista di opzioni in cui compaiono solo
+`NOROW`, `NOCOL`, `NOCUM` e `NOPERCENT`. Le percentuali di riga e di colonna sono in
+realta gia attive per impostazione predefinita e quelle negative servono a toglierle:
+per vedere solo loro si scrive `NOPERCENT`.
+
+Le statistiche di `PROC MEANS` hanno nomi inglesi obbligatori (`N`, `MEAN`, `CSS`,
+`STD`, `MEDIAN`): `output ... media=qualcosa` non e una variabile ma un nome di
+statistica inesistente, e SAS si ferma.
 
 ## Programma SAS supplementare (`analisi_supplementare.sas`)
 

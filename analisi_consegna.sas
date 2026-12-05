@@ -229,7 +229,7 @@ run;
 
     title2 "Punto 4: profili di riga e di colonna, &nome contro PM10";
     proc freq data=work.classi;
-        tables &classe * classe_pm / row col nopercent;
+        tables &classe * classe_pm / nopercent;
     run;
 
     proc freq data=work.classi noprint;
