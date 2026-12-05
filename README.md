@@ -88,6 +88,23 @@ cella:
 I quartili usano `PCTLDEF=5`, che in SAS e il valore predefinito, quindi coincidono
 con quelli del quaderno.
 
+**Se il log dice `ERROR: Macro keyword LET appears as text`.** Non dipende dal
+programma. SAS Studio antepone al codice un preambolo che genera lui, e nella versione
+italiana una delle sue righe e
+
+```sas
+%put %bquote(NOTE: le istruzioni ODS nell'ambiente di SAS Studio potrebbero ...);
+```
+
+L'apostrofo di `nell'ambiente` apre una stringa che non viene chiusa, e da li in poi il
+word scanner legge il codice come testo: compaiono decine di `NOTE 49-169`, e i `%let` e
+le `%macro` che cadono nella zona vengono saltati, con messaggi come `A dummy macro will
+be compiled`. Due modi per uscirne: mettere l'interfaccia di SAS Studio in inglese (il
+preambolo inglese non ha apostrofi), oppure aggiungere come **prima riga del programma**
+un apice da solo, che chiude subito la stringa rimasta aperta. Il secondo rimedio vale
+solo in un ambiente italiano, perche in un SAS Studio in inglese quell'apice aprirebbe
+una stringa: va scritto nell editor al momento dell esecuzione, non salvato nel file.
+
 Cosa contiene:
 
 - **punto 1**: lettura del file con `INFILE DLM='09'x DSD` e conversione esplicita
