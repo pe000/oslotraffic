@@ -95,6 +95,11 @@ Cosa contiene:
 - **punto 2**: `PROC MEANS` con tutti i quartili, medie geometriche, matrice di
   correlazione con `PROC CORR`, direzione media circolare e test di Rayleigh,
   `PROC UNIVARIATE` con test di normalita, istogrammi e nuvola PM10-vento;
+- **la direzione del vento in parole**, prima di usarla come variabile: controllo che
+  i gradi siano una misura fine e non un valore arrotondato, i tre gradi piu
+  frequenti, e la tabella dei 16 settori della rosa a 16 punte con ore, vento medio e
+  PM10 mediano, con il grafico a barre nell ordine della rosa che mostra le due
+  famiglie di vento;
 - **punto 3**: anno ricavato dal contatore dei giorni, `PROC FREQ` di anno e mese,
   medie per anno, boxplot per anno;
 - **punto 4**: quattro classi di rango con i pari al rango medio, tabelle a incrocio
@@ -105,14 +110,26 @@ Cosa contiene:
   `PROC REG / CLB`, la tabella compatta con n, intercetta, pendenza, errore
   standard, t, p, IC 95 per cento e R quadro, il benchmark algebrico della
   temperatura a 25 m, la regressione interpretabile `temp2m` su `t25`, la prova F
-  sull'uguaglianza delle pendenze e la diagnostica dei residui.
+  sull'uguaglianza delle pendenze e la diagnostica dei residui;
+- **appendice**: lo scarto massimo del PM10 dal numero intero e il primo quartile
+  delle auto sotto tre convenzioni, cioe `PCTLDEF=5` (la predefinita), `PCTLDEF=3` e
+  la regola lineare di numpy ricostruita a mano dai valori ordinati, per mostrare che
+  il quartile dipende dalla convenzione mentre la mediana no. Gli altri numeri
+  dell'appendice del quaderno, cioe finestra, giorni distinti e copertura, sono nella
+  sezione 13 del programma supplementare.
 
 I numeri da ritrovare nel log, per verificare che il programma giri sui dati
 giusti: 500 ore; classi del gradiente 141, 108, 124 e 127; chi-quadro 26,14
 (temperatura), 57,80 (gradiente) e 39,19 (vento), con V di Cramer 0,132, 0,196 e
 0,162; celle oltre la soglia di Bonferroni 1, 4 e 2; eta quadro della ANOVA delle
 auto 0,120; Rayleigh Z = 31,72; pendenze stagionali +0,750 (Autunno), -0,677
-(Inverno) e -2,409 (Primavera), con R quadro 0,039, 0,010 e 0,282.
+(Inverno) e -2,409 (Primavera), con R quadro 0,039, 0,010 e 0,282; 354 gradi
+distinti con l'8 per cento di multipli di dieci; 229 ore (45,8 per cento) da
+nord-est, est-nord-est ed est e 141 (28,2 per cento) da sud-sud-ovest, sud-ovest e
+ovest-sud-ovest, con il settore nord-ovest vuoto; primo quartile delle auto 521,999
+con `PCTLDEF=5`, 518,998 con `PCTLDEF=3` e 523,500 con la regola di numpy, mentre la
+mediana resta 1851,497 in tutte e tre; scarto massimo del PM10 dal numero intero
+0,0011.
 
 Tre avvertenze. Le classi di rango sono costruite con i ranghi di `PROC RANK` e la
 formula esplicita `floor((rango - 1) * 4 / n) + 1`, la stessa del quaderno: usando
