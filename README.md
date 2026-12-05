@@ -104,15 +104,24 @@ testo, che a 65534 caratteri viene troncata. Tre prove nel log: il `%put` della 
 non stampa niente, non compare neanche una nota di un passo dati, e la prima lunghezza
 tratta e 65960, cioe quasi esattamente la dimensione del file.
 
-Due rimedi, dal piu pulito:
+La prova piu netta e la riga 70 del log: SAS segnala `NOTE 49-169` su
+`options ... missing='.';`, con il trattino che comincia subito dopo l apice di chiusura.
+Quell avvertimento li non compare mai in una sessione sana, perche dopo `'.'` viene un
+punto e virgola, non un identificatore. Compare solo se l apice che chiude la stringa non
+e quello che sembra, cioe se gli apici del file sono accoppiati uno sfalsato rispetto a
+come sono scritti.
 
-1. mettere SAS Studio in inglese (Options, General, Language) finche la riga 67 del log
-   non dice `NOTE: ODS statements in the SAS Studio environment may disable some output
-   features.` Senza apostrofo il problema non esiste;
-2. se la lingua non si puo cambiare, chiudere la sessione (riavviare il server di lavoro)
-   prima di ogni esecuzione: una sottomissione con un apice sbilanciato lascia il server
-   in uno stato da cui ogni invio successivo fallisce allo stesso modo, qualunque cosa si
-   cambi nel file.
+Rimedio dentro il file, che e quello adottato: la prima riga del programma e un apice
+seguito da un punto e virgola. Quell apice chiude la stringa che il preambolo lascia
+aperta, e da li in poi tutti gli apici del file tornano ad accoppiarsi come sono scritti.
+Costa una sola istruzione non valida all inizio, quindi una riga rossa nel log, e niente
+altro.
+
+Attenzione: quella riga rende il file adatto a un SAS Studio con interfaccia italiana.
+Se un giorno la riga 67 del log diventa inglese (`NOTE: ODS statements in the SAS Studio
+environment may disable some output features.`), la riga va tolta, perche senza la stringa
+aperta dal preambolo sarebbe lei ad aprirne una. Per questo il file ha 803 apostrofi,
+numero dispari: e voluto.
 
 Nel kernel SAS del browser, dopo aver caricato i due file nella home, basta una
 cella:

@@ -1,3 +1,6 @@
+'; /* chiude l apice lasciato aperto dal preambolo italiano di SAS Studio, riga 67 del log.
+      in SAS Studio in inglese quella riga non ha l apice e queste due righe vanno tolte */
+
 options nodate nonumber ls=128 ps=66 missing='.'; /* opzioni di stampa */
 
 %let cartella = /home/&sysuserid; /* cartella di lavoro, si adatta al nome utente */
