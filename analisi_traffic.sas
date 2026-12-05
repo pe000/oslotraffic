@@ -126,6 +126,77 @@ quit;
 
 %mend indici;
 
+title1 'La risposta: quali fattori si muovono con il PM10';
+
+title2 'Figura 1: il PM10 cresce con il traffico, e la curva si sposta con la stagione';
+proc sgplot data=work.traffic; * PM10 contro auto in scala logaritmica, una curva per stagione;
+    loess x=log_auto y=log_pm10 / group=stagione;
+    xaxis label='logaritmo delle auto passate in un ora';
+    yaxis label='logaritmo del PM10';
+run;
+
+proc means data=work.traffic noprint; * media del PM10 e suo intervallo, per ora e tipo di giorno;
+    class ora weekend;
+    var pm10;
+    output out=work.profilo_ora mean=media lclm=inf uclm=sup n=ore;
+run;
+
+proc sort data=work.profilo_ora; * la banda vuole i dati ordinati per ora dentro ogni gruppo;
+    by weekend ora;
+run;
+
+title2 'Figura 2: il PM10 segue la giornata, e nel fine settimana la curva scende e si sposta';
+proc sgplot data=work.profilo_ora(where=(_type_ = 3));
+    band x=ora lower=inf upper=sup / group=weekend transparency=0.6;
+    series x=ora y=media / group=weekend markers;
+    xaxis label='ora del giorno' values=(1 to 24 by 2);
+    yaxis label='PM10 medio (microgrammi per metro cubo)';
+run;
+
+data work.per_vento; * classi di un metro al secondo, l ultima raccoglie tutto da cinque in su;
+    set work.traffic;
+    classe_vento = min(5, floor(vento));
+run;
+
+proc means data=work.per_vento noprint;
+    class classe_vento;
+    var pm10;
+    output out=work.vento_medio mean=media lclm=inf uclm=sup n=ore;
+run;
+
+title2 'Figura 3: il vento abbassa il PM10, ma sopra i quattro metri non aggiunge quasi nulla';
+proc sgplot data=work.vento_medio(where=(_type_ = 1));
+    band x=classe_vento lower=inf upper=sup / transparency=0.6;
+    series x=classe_vento y=media / markers;
+    xaxis label='velocita del vento (classi di un metro al secondo, 5 e oltre)' values=(0 to 5 by 1);
+    yaxis label='PM10 medio (microgrammi per metro cubo)';
+run;
+
+proc corr data=work.traffic noprint outp=work.corr_pm; * matrice di correlazione per gli R quadro da soli;
+    var log_pm10 log_auto vento temp2m dt_temp ora seno coseno seno_ora coseno_ora;
+run;
+
+data work.r2_da_soli; * in una regressione semplice R quadro e il quadrato della correlazione;
+    set work.corr_pm(where=(_TYPE_ = 'CORR'));
+    length variabile $12;
+    variabile = 'log_auto'; r2 = 100 * log_auto**2; output;
+    variabile = 'vento'; r2 = 100 * vento**2; output;
+    variabile = 'temp2m'; r2 = 100 * temp2m**2; output;
+    variabile = 'dt_temp'; r2 = 100 * dt_temp**2; output;
+    variabile = 'ora'; r2 = 100 * ora**2; output;
+    variabile = 'seno'; r2 = 100 * seno**2; output;
+    variabile = 'coseno'; r2 = 100 * coseno**2; output;
+    variabile = 'seno_ora'; r2 = 100 * seno_ora**2; output;
+    variabile = 'coseno_ora'; r2 = 100 * coseno_ora**2; output;
+    keep variabile r2;
+run;
+
+title2 'Figura 4: quanta varianza del PM10 spiega da sola ciascuna variabile';
+proc sgplot data=work.r2_da_soli;
+    hbar variabile / response=r2 stat=sum datalabel categoryorder=respdesc;
+    xaxis label='R quadro della regressione con la sola variabile (per cento)';
+run;
+
 title1 'Parte 1: punti 1-5 della consegna';
 
 title2 'Punto 1: righe lette, valori mancanti, minimo e massimo di ogni colonna';
@@ -805,7 +876,7 @@ proc means data=work.standard n mean std min max maxdec=3; * controllo che media
 run;
 
 title2 'Sezione 7: metodo di Ward con CCC, pseudo-F e pseudo-t quadro';
-proc cluster data=work.standard method=ward ccc pseudo outtree=work.arboreo; * clustering gerarchico di Ward;
+proc cluster data=work.standard method=ward ccc pseudo print=15 outtree=work.arboreo; * ultime quindici generazioni;
     id punto;
     var log_pm10 log_auto temp2m vento dt_temp seno coseno seno_ora coseno_ora;
 run;
