@@ -213,7 +213,8 @@ run;
         negativi = sum(s < 0);
         riassunto = &k || media || negativi;
 
-        create work.sil_&k from riassunto [colname={'k' 'media' 'negative'}];
+        nomi_sil = {'k' 'media' 'negative'};
+        create work.sil_&k from riassunto [colname=nomi_sil];
         append from riassunto;
         close work.sil_&k;
 
@@ -452,8 +453,12 @@ proc iml;
 
     nomi_pc = {'PC1' 'PC2' 'PC3' 'PC4' 'PC5'};
     nomi_sim = {'a1' 'a2' 'a3' 'a4' 'a5' 'a6' 'a7' 'a8' 'a9'};
+    nomi_lam = {'autovalore'};
+    nomi_msa = {'msa'};
+    nomi_mappe = {'mappe'};
+    nomi_kmo = {'kmo'};
 
-    create work.autovalori_iml from lam [colname={'autovalore'}];
+    create work.autovalori_iml from lam [colname=nomi_lam];
     append from lam;
     close work.autovalori_iml;
 
@@ -465,11 +470,11 @@ proc iml;
     append from punteggi;
     close work.punteggi_iml;
 
-    create work.msa_iml from msa [colname={'msa'}];
+    create work.msa_iml from msa [colname=nomi_msa];
     append from msa;
     close work.msa_iml;
 
-    create work.mappe_iml from mappe [colname={'mappe'}];
+    create work.mappe_iml from mappe [colname=nomi_mappe];
     append from mappe;
     close work.mappe_iml;
 
@@ -478,7 +483,7 @@ proc iml;
     close work.simulati_iml;
 
     kmo_m = j(1, 1, kmo);
-    create work.kmo_iml from kmo_m [colname={'kmo'}];
+    create work.kmo_iml from kmo_m [colname=nomi_kmo];
     append from kmo_m;
     close work.kmo_iml;
 quit;
@@ -759,7 +764,8 @@ proc iml;
         quota[piano, 3] = 100 * fra / totale;
     end;
 
-    create work.quote_piani from quota [colname={'piano' 'fra' 'per_cento'}];
+    nomi_piani = {'piano' 'fra' 'per_cento'};
+    create work.quote_piani from quota [colname=nomi_piani];
     append from quota;
     close work.quote_piani;
 quit;
