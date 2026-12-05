@@ -13,20 +13,10 @@ run;
 
 filename traffic "&cartella/TRAFFIC.txt";
 
-%macro apre_ods;
-    %if %upcase(&destinazione) = FILE %then %do;
-        ods html path="&cartella" file="cluster_pca_sas.html" style=htmlblue;
-    %end;
-%mend apre_ods;
-
-%macro chiude_ods;
-    %if %upcase(&destinazione) = FILE %then %do;
-        ods html close;
-    %end;
-%mend chiude_ods;
-
 ods graphics on / width=16cm;
-%apre_ods;
+%if %upcase(&destinazione) = FILE %then %do;
+    ods html path="&cartella" file="cluster_pca_sas.html" style=htmlblue;
+%end;
 
 title1 'Cluster e componenti principali sul dataset TRAFFIC, sezioni 7 e 8 del quaderno';
 
@@ -161,35 +151,46 @@ title2 'Sezione 7: giorni distinti toccati da ogni gruppo, un giorno puo compari
 proc print data=work.giorni_per_gruppo noobs label;
 run;
 
-%macro silhouette(k=);
-
+%macro taglia(k=);
     proc tree data=work.arboreo nclusters=&k out=work.gruppi_&k noprint;
         id punto;
     run;
-
     proc sort data=work.gruppi_&k;
         by punto;
     run;
+%mend taglia;
 
-    proc iml;
-        use work.standard;
-        read all var {log_pm10 log_auto temp2m vento dt_temp seno coseno seno_ora coseno_ora} into Z;
-        close work.standard;
+%taglia(k=2);
+%taglia(k=3);
+%taglia(k=4);
+%taglia(k=5);
+%taglia(k=6);
 
-        use work.gruppi_&k;
-        read all var {cluster} into g;
-        close work.gruppi_&k;
+data work.tagli;
+    merge work.gruppi_2(keep=punto cluster rename=(cluster=k2))
+          work.gruppi_3(keep=punto cluster rename=(cluster=k3))
+          work.gruppi_4(keep=punto cluster rename=(cluster=k4))
+          work.gruppi_5(keep=punto cluster rename=(cluster=k5))
+          work.gruppi_6(keep=punto cluster rename=(cluster=k6));
+    by punto;
+run;
 
-        n = nrow(Z);
-        MAT = j(n, n, 0);
-        do i = 1 to n - 1;
-            do jj = i + 1 to n;
-                dist = sqrt(sum((Z[i, ] - Z[jj, ])##2));
-                MAT[i, jj] = dist;
-                MAT[jj, i] = dist;
-            end;
+proc iml;
+    use work.standard;
+    read all var {log_pm10 log_auto temp2m vento dt_temp seno coseno seno_ora coseno_ora} into Z;
+    close work.standard;
+
+    n = nrow(Z);
+    MAT = j(n, n, 0);
+    do i = 1 to n - 1;
+        do jj = i + 1 to n;
+            dist = sqrt(sum((Z[i, ] - Z[jj, ])##2));
+            MAT[i, jj] = dist;
+            MAT[jj, i] = dist;
         end;
+    end;
 
+    start silhouette(g) global(MAT, n);
         s = j(n, 1, 0);
         livelli = unique(g)`;
         do i = 1 to n;
@@ -208,31 +209,36 @@ run;
                 if max(a, b) > 0 then s[i] = (b - a) / max(a, b);
             end;
         end;
+        return(s);
+    finish;
 
-        media = s[:,];
-        negativi = sum(s < 0);
-        riassunto = &k || media || negativi;
+    use work.tagli;
+    read all var {k2 k3 k4 k5 k6} into G;
+    close work.tagli;
 
-        nomi_sil = {'k' 'media' 'negative'};
-        create work.sil_&k from riassunto [colname=nomi_sil];
-        append from riassunto;
-        close work.sil_&k;
+    riassunto = j(5, 3, 0);
+    do j = 1 to 5;
+        g = G[, j];
+        s = silhouette(g);
+        riassunto[j, 1] = j + 1;
+        riassunto[j, 2] = s[:,];
+        riassunto[j, 3] = sum(s < 0);
+        if j = 2 then s_3 = s;
+    end;
 
-        create work.sil_ore_&k var {s};
-        append;
-        close work.sil_ore_&k;
-    quit;
+    nomi_sil = {'k' 'media' 'negative'};
+    nomi_ore = {'s'};
+    create work.silhouette_k from riassunto [colname=nomi_sil];
+    append from riassunto;
+    close work.silhouette_k;
 
-%mend silhouette;
-
-%silhouette(k=2);
-%silhouette(k=3);
-%silhouette(k=4);
-%silhouette(k=5);
-%silhouette(k=6);
+    create work.sil_ore_3 from s_3 [colname=nomi_ore];
+    append from s_3;
+    close work.sil_ore_3;
+quit;
 
 data work.silhouette_k;
-    set work.sil_2 work.sil_3 work.sil_4 work.sil_5 work.sil_6;
+    set work.silhouette_k;
     label k = 'numero di cluster' media = 'silhouette media'
           negative = 'ore con silhouette negativa';
 run;
@@ -811,5 +817,7 @@ proc sgplot data=work.biplot aspect=1;
 run;
 
 title;
-%chiude_ods;
+%if %upcase(&destinazione) = FILE %then %do;
+    ods html close;
+%end;
 ods graphics off;
