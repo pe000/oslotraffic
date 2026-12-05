@@ -55,13 +55,15 @@ Per eseguirlo basta tenere `TRAFFIC.txt` nella stessa cartella del quaderno; le
 librerie usate sono numpy, pandas, matplotlib, scipy, statsmodels e
 scikit-learn.
 
-## Programma SAS (`analisi_consegna.sas`)
+## Programma SAS (`analisi_traffic.sas`)
 
-I cinque punti della consegna sono tradotti in un programma SAS 9.4 autonomo, che
-produce un report HTML (`consegna_sas.html`) con tabelle e grafici.
+Tutti i punti della consegna e le sezioni 6-13 del quaderno stanno in un unico
+programma SAS 9.4, che produce un report HTML (`analisi_traffic.html`) con tabelle e
+grafici. Il file e diviso in quattro parti, nell ordine del quaderno: punti 1-5,
+sezione 6, sezioni 7 e 8, sezioni 9-13.
 
 Per eseguirlo servono due file nella stessa cartella: `TRAFFIC.txt` e
-`analisi_consegna.sas`. La prima assegnazione e `%let cartella = /home/&sysuserid;`,
+`analisi_traffic.sas`. La prima assegnazione e `%let cartella = /home/&sysuserid;`,
 cioe la home dell'utente su un SAS in ambiente Unix come SAS OnDemand for Academics;
 su Windows va cambiata in `%let cartella = C:\cartella;`. Se il percorso e sbagliato
 il programma lo dice subito, perche un `DATA _NULL_` controlla che `TRAFFIC.txt`
@@ -73,14 +75,14 @@ comportamento giusto sia in SAS Studio sia nel kernel SAS di Jupyter. Aprire una
 seconda destinazione HTML5 a mano su SAS OnDemand non funziona, perche SAS prova a
 scrivere `sashtml2.htm` nella cartella del server applicativo e risponde
 `ERROR: Insufficient authorization to access .../sashtml2.htm`. Con `FILE` il
-programma scrive invece un report HTML (`consegna_sas.html`) nella propria home,
+programma scrive invece un report HTML (`analisi_traffic.html`) nella propria home,
 che li si puo scrivere.
 
 Nel kernel SAS del browser, dopo aver caricato i due file nella home, basta una
 cella:
 
 ```sas
-%include "/home/nomeutente/analisi_consegna.sas";
+%include "/home/nomeutente/analisi_traffic.sas";
 ```
 
 I quartili usano `PCTLDEF=5`, che in SAS e il valore predefinito, quindi coincidono
@@ -116,7 +118,7 @@ Cosa contiene:
   la regola lineare di numpy ricostruita a mano dai valori ordinati, per mostrare che
   il quartile dipende dalla convenzione mentre la mediana no. Gli altri numeri
   dell'appendice del quaderno, cioe finestra, giorni distinti e copertura, sono nella
-  sezione 13 del programma supplementare.
+  sezione 13.
 
 I numeri da ritrovare nel log, per verificare che il programma giri sui dati
 giusti: 500 ore; classi del gradiente 141, 108, 124 e 127; chi-quadro 26,14
@@ -146,10 +148,11 @@ Le statistiche di `PROC MEANS` hanno nomi inglesi obbligatori (`N`, `MEAN`, `CSS
 `STD`, `MEDIAN`): `output ... media=qualcosa` non e una variabile ma un nome di
 statistica inesistente, e SAS si ferma.
 
-## Programma SAS supplementare (`analisi_supplementare.sas`)
+### Sezione 6 e sezioni 9-13
 
-Le sezioni 6 e 9-13 del quaderno sono tradotte in un secondo programma autonomo,
-con le stesse due macro variabili in testa (`cartella` e `destinazione`).
+Occupano la seconda e la quarta parte del programma, dopo la preparazione comune dei
+dati: un solo `DATA` legge il file, ricava le variabili derivate e le rende
+disponibili a tutte le parti.
 
 | sezione del quaderno | come e tradotta |
 |---|---|
@@ -173,10 +176,9 @@ a grappolo, che e anche la piu prudente. Il test di Breusch-Godfrey non e nativo
 suo posto c e l'autocorrelazione fra le ore davvero consecutive, che il quaderno
 considera comunque la misura piu onesta.
 
-## Programma SAS di cluster e PCA (`analisi_cluster_pca.sas`)
+### Sezioni 7 e 8
 
-Le sezioni 7 (cluster) e 8 (PCA) sono tradotte in un terzo programma autonomo, con
-le stesse macro variabili in testa (`cartella`, `destinazione`) piu `seme` per i
+Occupano la terza parte del programma. In testa al file ci sono `seme` per i
 ricampionamenti e due contatori di repliche (`repliche_righe` e `repliche_giorni`,
 entrambi a 100) che si possono alzare senza toccare il resto.
 
@@ -209,7 +211,7 @@ come le 14:45 con forza 0,83, seconda come vento da nord-est a 44 gradi con forz
 quinta debole; quota di varianza che sta fra i gruppi 60,59 per cento sul piano
 PC1-PC2 e 41,58 per cento sul piano PC1-PC3.
 
-**Cosa resta fuori da questo file, e perche.** La correlazione cofenetica non e
+**Cosa resta fuori, e perche.** La correlazione cofenetica non e
 calcolata: `PROC CLUSTER` non la stampa e ricavarla richiederebbe di risalire i nomi
 dei nodi dell'albero. Al suo posto ci sono i tre criteri nativi di SAS (CCC,
 pseudo-F e pseudo-t quadro) e, soprattutto, la silhouette e la stabilita, che il
