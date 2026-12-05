@@ -845,18 +845,26 @@ proc npar1way data=work.traffic wilcoxon; * i gruppi ordinano il PM10;
     var log_pm10;
 run;
 
-%macro confronto(a=, b=); * confronti a coppie fra gruppi;
-    title3 "Sezione 7: confronto fra i gruppi &a e &b, Mann-Whitney";
-    proc npar1way data=work.traffic wilcoxon;
-        where cluster in (&a, &b);
-        class cluster;
-        var log_pm10;
-    run;
-%mend confronto;
+title3 'Sezione 7: confronto fra i gruppi 1 e 2, Mann-Whitney';
+proc npar1way data=work.traffic wilcoxon; * confronto a coppie fra gruppi;
+    where cluster in (1, 2);
+    class cluster;
+    var log_pm10;
+run;
 
-%confronto(a=1, b=2);
-%confronto(a=1, b=3);
-%confronto(a=2, b=3);
+title3 'Sezione 7: confronto fra i gruppi 1 e 3, Mann-Whitney';
+proc npar1way data=work.traffic wilcoxon;
+    where cluster in (1, 3);
+    class cluster;
+    var log_pm10;
+run;
+
+title3 'Sezione 7: confronto fra i gruppi 2 e 3, Mann-Whitney';
+proc npar1way data=work.traffic wilcoxon;
+    where cluster in (2, 3);
+    class cluster;
+    var log_pm10;
+run;
 
 title2 'Sezione 7: validazione sulle variabili che il clustering non ha usato, stagione';
 proc freq data=work.traffic; * validazione sulle variabili che il clustering non usa;
@@ -1007,43 +1015,11 @@ run;
 %riferimento(metodo=ward, out=work.rif_ward);
 %riferimento(metodo=average, out=work.rif_average);
 
-%macro ari(base=, nuova=, out=); * indice ARI fra due partizioni;
+%macro stabilita(metodo=, tipo=, ripetizioni=, base=);
 
-    proc sql noprint; /* tabella di contingenza fra le due partizioni */
-        create table work.ct_&out as
-        select a.cluster as c0, b.cluster as c1, count(*) as n_cella
-        from &base as a inner join &nuova as b
-        on a.punto = b.punto
-        group by a.cluster, b.cluster;
+    proc datasets library=work nolist; /* le repliche ripartono da zero, anche in una seconda esecuzione */
+        delete ari_&metodo._&tipo;
     quit;
-
-    proc sql noprint; /* coppie concordanti dentro le celle */
-        select sum(n_cella * (n_cella - 1) / 2) into :s_celle from work.ct_&out;
-        select sum(n_cella) into :n_tot from work.ct_&out;
-    quit;
-
-    proc sql noprint; /* coppie concordanti per riga e per colonna */
-        create table work.riga_&out as
-        select c0, sum(n_cella) as tot
-        from work.ct_&out
-        group by c0;
-        create table work.col_&out as
-        select c1, sum(n_cella) as tot
-        from work.ct_&out
-        group by c1;
-        select sum(tot * (tot - 1) / 2) into :s_righe from work.riga_&out;
-        select sum(tot * (tot - 1) / 2) into :s_col from work.col_&out;
-    quit;
-
-    data work.ari_&out; * formula dell indice ARI;
-        ari = (&s_celle - &s_righe * &s_col / (&n_tot * (&n_tot - 1) / 2))
-            / (0.5 * (&s_righe + &s_col) - &s_righe * &s_col / (&n_tot * (&n_tot - 1) / 2));
-        label ari = 'indice ARI contro la partizione completa';
-    run;
-
-%mend ari;
-
-%macro stabilita(metodo=ward, tipo=righe, ripetizioni=100, base=work.rif_ward);
 
     %if %upcase(&tipo) = RIGHE %then %do;
         %let n_tenuti = &n_ore;
@@ -1095,7 +1071,37 @@ run;
             on a.riga_b = b.riga_b;
         quit;
 
-        %ari(base=&base, nuova=work.etichette_rep, out=singola)
+        proc sql noprint; /* tabella di contingenza fra le due partizioni */
+            create table work.ct_singola as
+            select a.cluster as c0, b.cluster as c1, count(*) as n_cella
+            from &base as a inner join work.etichette_rep as b
+            on a.punto = b.punto
+            group by a.cluster, b.cluster;
+        quit;
+
+        proc sql noprint; /* coppie concordanti dentro le celle */
+            select sum(n_cella * (n_cella - 1) / 2) into :s_celle from work.ct_singola;
+            select sum(n_cella) into :n_tot from work.ct_singola;
+        quit;
+
+        proc sql noprint; /* coppie concordanti per riga e per colonna */
+            create table work.riga_singola as
+            select c0, sum(n_cella) as tot
+            from work.ct_singola
+            group by c0;
+            create table work.col_singola as
+            select c1, sum(n_cella) as tot
+            from work.ct_singola
+            group by c1;
+            select sum(tot * (tot - 1) / 2) into :s_righe from work.riga_singola;
+            select sum(tot * (tot - 1) / 2) into :s_col from work.col_singola;
+        quit;
+
+        data work.ari_singola; /* formula dell indice ARI */
+            ari = (&s_celle - &s_righe * &s_col / (&n_tot * (&n_tot - 1) / 2))
+                / (0.5 * (&s_righe + &s_col) - &s_righe * &s_col / (&n_tot * (&n_tot - 1) / 2));
+            label ari = 'indice ARI contro la partizione completa';
+        run;
 
         proc append base=work.ari_&metodo._&tipo data=work.ari_singola; * accumula l ARI di questa replica;
         run;
