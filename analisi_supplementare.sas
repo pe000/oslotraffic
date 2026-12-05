@@ -10,20 +10,10 @@ run;
 
 filename traffic "&cartella/TRAFFIC.txt";
 
-%macro apre_ods;
-    %if %upcase(&destinazione) = FILE %then %do;
-        ods html path="&cartella" file="supplementare_sas.html" style=htmlblue;
-    %end;
-%mend apre_ods;
-
-%macro chiude_ods;
-    %if %upcase(&destinazione) = FILE %then %do;
-        ods html close;
-    %end;
-%mend chiude_ods;
-
 ods graphics on / width=16cm;
-%apre_ods;
+%if %upcase(&destinazione) = FILE %then %do;
+    ods html path="&cartella" file="supplementare_sas.html" style=htmlblue;
+%end;
 
 title1 'Analisi supplementare del dataset TRAFFIC, sezioni 6-13 del quaderno';
 
@@ -440,5 +430,7 @@ proc print data=work.dipendenze noobs label;
 run;
 
 title;
-%chiude_ods;
+%if %upcase(&destinazione) = FILE %then %do;
+    ods html close;
+%end;
 ods graphics off;

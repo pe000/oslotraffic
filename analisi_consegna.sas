@@ -10,20 +10,10 @@ run;
 
 filename traffic "&cartella/TRAFFIC.txt";
 
-%macro apre_ods;
-    %if %upcase(&destinazione) = FILE %then %do;
-        ods html path="&cartella" file="consegna_sas.html" style=htmlblue;
-    %end;
-%mend apre_ods;
-
-%macro chiude_ods;
-    %if %upcase(&destinazione) = FILE %then %do;
-        ods html close;
-    %end;
-%mend chiude_ods;
-
 ods graphics on / width=16cm;
-%apre_ods;
+%if %upcase(&destinazione) = FILE %then %do;
+    ods html path="&cartella" file="consegna_sas.html" style=htmlblue;
+%end;
 
 title1 'Analisi del dataset TRAFFIC, punti 1-5 della consegna';
 
@@ -699,5 +689,7 @@ run;
 
 title;
 footnote;
-%chiude_ods;
+%if %upcase(&destinazione) = FILE %then %do;
+    ods html close;
+%end;
 ods graphics off;
