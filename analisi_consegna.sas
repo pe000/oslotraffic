@@ -178,6 +178,151 @@ proc sgplot data=work.traffic;
     yaxis label='PM10 (microgrammi per metro cubo)';
 run;
 
+title2 'Direzione del vento: la misura e fine o arrotondata a multipli di dieci?';
+proc sql noprint;
+    select count(*) into :n_tot from work.traffic;
+    select count(distinct dir) into :n_dir from work.traffic;
+    select sum(case when dir = int(dir) then 1 else 0 end) / count(*)
+        into :quota_interi from work.traffic;
+    select sum(case when mod(dir, 10) = 0 then 1 else 0 end) / count(*)
+        into :quota_dieci from work.traffic;
+    select min(dir), max(dir) into :dir_min, :dir_max from work.traffic;
+quit;
+
+data work.diagnosi_dir;
+    valori_distinti = &n_dir;
+    ore_totali = &n_tot;
+    quota_interi = 100 * &quota_interi;
+    quota_molteplici_dieci = 100 * &quota_dieci;
+    minimo = &dir_min;
+    massimo = &dir_max;
+    label valori_distinti = 'gradi distinti nel file' ore_totali = 'ore nel file'
+          quota_interi = 'quota di gradi interi (per cento)'
+          quota_molteplici_dieci = 'quota di gradi multipli di dieci (per cento)'
+          minimo = 'grado minimo' massimo = 'grado massimo';
+run;
+
+proc print data=work.diagnosi_dir noobs label;
+    format quota_interi quota_molteplici_dieci 6.1;
+run;
+
+proc freq data=work.traffic noprint;
+    tables dir / out=work.gradi_freq;
+run;
+
+proc sort data=work.gradi_freq;
+    by descending count;
+run;
+
+title2 'Direzione del vento: i tre gradi piu frequenti, per escludere una direzione sola che comanda';
+proc print data=work.gradi_freq(obs=3) noobs label;
+    var dir count percent;
+    label dir = 'gradi di provenienza' count = 'ore' percent = 'quota (per cento)';
+    format percent 6.1;
+run;
+
+data work.traffic;
+    set work.traffic;
+    length settore $17;
+    indice_dir = floor((dir + 11.25) / 22.5) + 1;
+    if indice_dir > 16 then indice_dir = 1;
+    array rosa[16] $17 r1-r16 ('nord', 'nord-nord-est', 'nord-est', 'est-nord-est',
+        'est', 'est-sud-est', 'sud-est', 'sud-sud-est', 'sud', 'sud-sud-ovest',
+        'sud-ovest', 'ovest-sud-ovest', 'ovest', 'ovest-nord-ovest', 'nord-ovest',
+        'nord-nord-ovest');
+    settore = rosa[indice_dir];
+    drop r1-r16 indice_dir;
+    label settore = 'settore della rosa a 16 punte, da nord in senso orario';
+run;
+
+data work.rosa;
+    length settore $17;
+    input ordine settore $;
+    datalines;
+1 nord
+2 nord-nord-est
+3 nord-est
+4 est-nord-est
+5 est
+6 est-sud-est
+7 sud-est
+8 sud-sud-est
+9 sud
+10 sud-sud-ovest
+11 sud-ovest
+12 ovest-sud-ovest
+13 ovest
+14 ovest-nord-ovest
+15 nord-ovest
+16 nord-nord-ovest
+;
+run;
+
+proc means data=work.traffic noprint;
+    class settore;
+    var vento pm10;
+    output out=work.mom_settore n=ore_v ore_p mean=vento_medio pm10_medio
+        median=med_v med_pm;
+run;
+
+proc sql noprint;
+    create table work.per_settore as
+    select a.ordine, a.settore, b.ore_v, 100 * b.ore_v / &n_tot as quota,
+           b.vento_medio, b.pm10_medio, b.med_pm
+    from work.rosa as a
+        left join work.mom_settore(where=(_type_ = 1)) as b
+        on a.settore = b.settore
+    order by a.ordine;
+quit;
+
+title2 'Direzione del vento: ore, vento medio e PM10 per settore della rosa a 16 punte';
+proc print data=work.per_settore noobs label;
+    var ordine settore ore_v quota vento_medio pm10_medio med_pm;
+    format quota 6.1 vento_medio pm10_medio med_pm 6.2;
+run;
+
+proc sql noprint;
+    select sum(case when settore in ('nord-est', 'est-nord-est', 'est') then 1 else 0 end)
+        into :ore_ne from work.traffic;
+    select sum(case when settore in ('sud-sud-ovest', 'sud-ovest', 'ovest-sud-ovest') then 1 else 0 end)
+        into :ore_so from work.traffic;
+    select sum(case when settore = 'nord-ovest' then 1 else 0 end)
+        into :ore_no from work.traffic;
+quit;
+
+data work.famiglie;
+    length famiglia $46;
+    famiglia = 'da nord-est, est-nord-est ed est';
+    ore = &ore_ne;
+    quota = 100 * &ore_ne / &n_tot;
+    output;
+    famiglia = 'da sud-sud-ovest, sud-ovest e ovest-sud-ovest';
+    ore = &ore_so;
+    quota = 100 * &ore_so / &n_tot;
+    output;
+    famiglia = 'da nord-ovest';
+    ore = &ore_no;
+    quota = 100 * &ore_no / &n_tot;
+    output;
+    label famiglia = 'famiglia di settori' ore = 'ore' quota = 'quota (per cento)';
+run;
+
+title2 'Direzione del vento: due famiglie separate invece di una direzione dominante';
+proc print data=work.famiglie noobs label;
+    format quota 6.1;
+run;
+
+title2 'Direzione del vento: ore per settore, nell ordine della rosa a 16 punte';
+proc sgplot data=work.per_settore;
+    vbar settore / response=ore_v stat=sum datalabel;
+    xaxis label='settore, da nord in senso orario'
+          values=('nord' 'nord-nord-est' 'nord-est' 'est-nord-est' 'est' 'est-sud-est'
+                  'sud-est' 'sud-sud-est' 'sud' 'sud-sud-ovest' 'sud-ovest'
+                  'ovest-sud-ovest' 'ovest' 'ovest-nord-ovest' 'nord-ovest'
+                  'nord-nord-ovest') fitpolicy=rotate;
+    yaxis label='ore con vento da quel settore';
+run;
+
 title2 'Punto 3: la variabile anno ricavata dal numero del giorno';
 proc freq data=work.traffic;
     tables anno anno*mese / nopercent norow nocol;
@@ -505,6 +650,52 @@ proc reg data=work.per_stagione;
     plot rstudent.*predicted.;
 run;
 quit;
+
+title2 'Appendice: scarto del PM10 dal numero intero e quartile delle auto secondo la convenzione';
+proc sql noprint;
+    select max(abs(pm10 - round(pm10))) into :scarto_max from work.traffic;
+quit;
+
+proc means data=work.traffic noprint pctldef=5;
+    var auto;
+    output out=work.q1_5(drop=_type_ _freq_) q1=q1_pctldef5;
+run;
+
+proc means data=work.traffic noprint pctldef=3;
+    var auto;
+    output out=work.q1_3(drop=_type_ _freq_) q1=q1_pctldef3;
+run;
+
+proc sort data=work.traffic out=work.auto_ord(keep=auto);
+    by auto;
+run;
+
+data work.q1_pezzi;
+    set work.auto_ord end=fine;
+    if _n_ = 125 then x125 = auto;
+    if _n_ = 126 then x126 = auto;
+    if _n_ = 250 then x250 = auto;
+    if _n_ = 251 then x251 = auto;
+    if fine;
+    keep x125 x126 x250 x251;
+run;
+
+data work.appendice;
+    merge work.q1_5 work.q1_3 work.q1_pezzi;
+    scarto_massimo = &scarto_max;
+    q1_tipo7 = x125 + 0.75 * (x126 - x125);
+    mediana = (x250 + x251) / 2;
+    label scarto_massimo = 'scarto massimo del PM10 grezzo dal numero intero'
+          q1_pctldef5 = 'Q1 con PCTLDEF=5, predefinita: media del 125esimo e del 126esimo'
+          q1_pctldef3 = 'Q1 con PCTLDEF=3: il 125esimo valore'
+          q1_tipo7 = 'Q1 con la regola lineare di numpy, tipo 7'
+          mediana = 'mediana: coincide in tutte le convenzioni';
+run;
+
+proc print data=work.appendice noobs label;
+    var scarto_massimo q1_pctldef5 q1_pctldef3 q1_tipo7 mediana;
+    format scarto_massimo 8.4 q1_pctldef5 q1_pctldef3 q1_tipo7 mediana 12.3;
+run;
 
 title;
 footnote;

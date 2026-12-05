@@ -17,17 +17,11 @@ filename traffic "&cartella/TRAFFIC.txt";
     %if %upcase(&destinazione) = FILE %then %do;
         ods html path="&cartella" file="cluster_pca_sas.html" style=htmlblue;
     %end;
-    %else %do;
-        ods html5 style=htmlblue;
-    %end;
 %mend apre_ods;
 
 %macro chiude_ods;
     %if %upcase(&destinazione) = FILE %then %do;
         ods html close;
-    %end;
-    %else %do;
-        ods html5 close;
     %end;
 %mend chiude_ods;
 
