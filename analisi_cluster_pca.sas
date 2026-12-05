@@ -191,7 +191,7 @@ run;
         end;
 
         s = j(n, 1, 0);
-        livelli = unique(g)';
+        livelli = unique(g)`;
         do i = 1 to n;
             idxa = loc(g = g[i]);
             na = ncol(idxa) - 1;
