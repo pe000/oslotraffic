@@ -141,13 +141,20 @@ data work.residui6;
     residuo2 = residuo6**2;
 run;
 
-proc corr data=work.residui6 noprint outp=work.corr_bp6;
+proc means data=work.residui6 noprint;
     var residuo2 vento;
+    output out=work.mom_bp(drop=_type_ _freq_) mean=m_res m_vento;
 run;
 
+proc sql noprint;
+    select (sum((a.residuo2 - b.m_res) * (a.vento - b.m_vento))**2) /
+           (sum((a.residuo2 - b.m_res)**2) * sum((a.vento - b.m_vento)**2))
+      into :r2_ausiliaria
+    from work.residui6 as a cross join work.mom_bp as b;
+quit;
+
 data work.bp6;
-    set work.corr_bp6(where=(type = 'CORR' and name = 'vento'));
-    r2_ausiliaria = residuo2**2;
+    r2_ausiliaria = &r2_ausiliaria;
     lm = &n_ore * r2_ausiliaria;
     p = 1 - probchi(lm, 1);
     label r2_ausiliaria = 'R quadro della regressione ausiliaria'

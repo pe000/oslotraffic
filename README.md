@@ -67,11 +67,14 @@ su Windows va cambiata in `%let cartella = C:\cartella;`. Se il percorso e sbagl
 il programma lo dice subito, perche un `DATA _NULL_` controlla che `TRAFFIC.txt`
 esista e stampa un messaggio esplicito nel log.
 
-La seconda assegnazione e `%let destinazione = INLINE;`. Con `INLINE` le tabelle e i
-grafici compaiono dentro il notebook, che e il comportamento giusto per il kernel
-SAS di Jupyter; con `FILE` il programma scrive un report HTML
-(`consegna_sas.html`) nella stessa cartella, come serve in SAS Studio o in SAS
-Enterprise Guide.
+La seconda assegnazione e `%let destinazione = INLINE;`. Con `INLINE` il programma
+non apre nessuna destinazione ODS e lascia quella che l'ambiente ha gia: e il
+comportamento giusto sia in SAS Studio sia nel kernel SAS di Jupyter. Aprire una
+seconda destinazione HTML5 a mano su SAS OnDemand non funziona, perche SAS prova a
+scrivere `sashtml2.htm` nella cartella del server applicativo e risponde
+`ERROR: Insufficient authorization to access .../sashtml2.htm`. Con `FILE` il
+programma scrive invece un report HTML (`consegna_sas.html`) nella propria home,
+che li si puo scrivere.
 
 Nel kernel SAS del browser, dopo aver caricato i due file nella home, basta una
 cella:
