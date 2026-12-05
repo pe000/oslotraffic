@@ -1128,7 +1128,7 @@ run;
 
 %macro stabilita(metodo=, tipo=, ripetizioni=, base=);
 
-    proc datasets library=work nolist; /* le repliche ripartono da zero, anche in una seconda esecuzione */
+    proc datasets library=work nolist nowarn; /* le repliche ripartono da zero, anche in una seconda esecuzione */
         delete ari_&metodo._&tipo;
     quit;
 
