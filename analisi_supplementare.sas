@@ -88,32 +88,29 @@ proc sql noprint;
     select count(*) into :n_ore from work.traffic;
 quit;
 
-%macro indici(modello=, nome=);
+%macro indici(modello=, nome=, k=);
 
-    ods output ANOVA=work.aov_&nome;
-    proc reg data=work.traffic;
+    proc reg data=work.traffic noprint;
         model &modello;
+        output out=work.residui_&nome r=residuo_&nome;
     run;
     quit;
-    ods output close;
+
+    proc sql noprint;
+        select count(*), sum(residuo_&nome ** 2) into :quante, :somma
+        from work.residui_&nome;
+    quit;
 
     data work.ic_&nome;
-        set work.aov_&nome end=fine;
-        retain df_err df_mod;
-        if Source = 'Error' then df_err = DF;
-        if Source = 'Model' then df_mod = DF;
-        sse + SumOfSquares * (Source = 'Error');
-        if fine then do;
-            modello = "&nome";
-            n_oss = df_err + df_mod + 1;
-            k_parametri = df_mod + 1;
-            aic = n_oss * (log(2 * constant('pi')) + log(sse / n_oss) + 1) + 2 * k_parametri;
-            bic = aic - 2 * k_parametri + k_parametri * log(n_oss);
-            label n_oss = 'ore' k_parametri = 'parametri stimati'
-                  sse = 'somma dei quadrati dei residui' aic = 'AIC' bic = 'BIC';
-            output;
-        end;
-        keep modello n_oss k_parametri sse aic bic;
+        length modello $16;
+        modello = "&nome";
+        n_oss = &quante;
+        k_parametri = &k;
+        sse = &somma;
+        aic = n_oss * (log(2 * constant('pi')) + log(sse / n_oss) + 1) + 2 * k_parametri;
+        bic = aic - 2 * k_parametri + k_parametri * log(n_oss);
+        label n_oss = 'ore' k_parametri = 'parametri stimati'
+              sse = 'somma dei quadrati dei residui' aic = 'AIC' bic = 'BIC';
     run;
 
 %mend indici;
@@ -135,16 +132,12 @@ data work.residui6;
     residuo2 = residuo6**2;
 run;
 
-proc means data=work.residui6 noprint;
-    var residuo2 vento;
-    output out=work.mom_bp(drop=_type_ _freq_) mean=m_res m_vento;
-run;
-
 proc sql noprint;
-    select (sum((a.residuo2 - b.m_res) * (a.vento - b.m_vento))**2) /
-           (sum((a.residuo2 - b.m_res)**2) * sum((a.vento - b.m_vento)**2))
+    select mean(residuo2), mean(vento) into :m_res, :m_vento from work.residui6;
+    select (sum((residuo2 - &m_res) * (vento - &m_vento))**2) /
+           (sum((residuo2 - &m_res)**2) * sum((vento - &m_vento)**2))
       into :r2_ausiliaria
-    from work.residui6 as a cross join work.mom_bp as b;
+    from work.residui6;
 quit;
 
 data work.bp6;
@@ -202,11 +195,11 @@ proc npar1way data=work.traffic wilcoxon;
 run;
 
 %indici(modello=%str(log_pm10 = log_auto vento temp2m dt_temp seno coseno seno_ora coseno_ora),
-        nome=base);
+        nome=base, k=9);
 %indici(modello=%str(log_pm10 = log_auto vento temp2m dt_temp seno coseno seno_ora coseno_ora
-                     weekend), nome=weekend);
+                     weekend), nome=weekend, k=10);
 %indici(modello=%str(log_pm10 = log_auto vento temp2m dt_temp seno coseno seno_ora coseno_ora
-                     weekend m2 m3 m4 m5 m11 m12), nome=weekend_mesi);
+                     weekend m2 m3 m4 m5 m11 m12), nome=weekend_mesi, k=16);
 
 title2 'Sezione 10: il fine settimana nel modello, con la prova F sul suo coefficiente';
 proc reg data=work.traffic;
@@ -292,8 +285,22 @@ quit;
 title2 'Sezione 12: diagnostica dei residui del modello del punto 9';
 proc reg data=work.modelli;
     model log_pm10 = log_auto vento temp2m dt_temp seno coseno seno_ora coseno_ora
-          / dw spec influence;
-    output out=work.residui9 r=residuo9 cookd=cook9;
+          / dw influence;
+    output out=work.residui9 r=residuo9 cookd=cook9 p=previsto9;
+run;
+quit;
+
+data work.reset9;
+    set work.residui9;
+    previsto2 = previsto9**2;
+    previsto3 = previsto9**3;
+run;
+
+title2 'Sezione 12: prova RESET di Ramsey, con i quadrati e i cubi dei valori previsti';
+proc reg data=work.reset9;
+    model log_pm10 = log_auto vento temp2m dt_temp seno coseno seno_ora coseno_ora
+          previsto2 previsto3 / clb;
+    test previsto2 = 0, previsto3 = 0;
 run;
 quit;
 
@@ -310,7 +317,7 @@ data work.jarque;
           jarque_bera = 'statistica di Jarque-Bera' p = 'p';
 run;
 
-title2 'Sezione 12: normalita dei residui, Jarque-Bera dalle due momenti';
+title2 'Sezione 12: normalita dei residui, Jarque-Bera dai due momenti';
 proc print data=work.jarque noobs label;
     var asim curt jarque_bera p;
     format p pvalue8.4;
@@ -405,7 +412,7 @@ run;
 
 proc sql noprint;
     select count(*), count(distinct giorno), sum(pm10 <= 2.0001), sum(pm10 > 100),
-           count(distinct case when pm10 > 100 then giorno end)
+           count(distinct case when pm10 > 100 then giorno else . end)
       into :n_ore, :n_giorni, :n_censurate, :n_episodi, :n_giorni_episodio
     from work.traffic;
 quit;
@@ -420,8 +427,8 @@ data work.dipendenze;
     giorni_con_episodio = &n_giorni_episodio;
     label ore = 'ore nel campione' giorni = 'giorni distinti'
           ore_per_giorno = 'ore per giorno in media'
-          mediana_ore_giorno = 'mediana delle ore per giorno'
-          max_ore_giorno = 'massimo di ore in un giorno'
+          mediana_ore = 'mediana delle ore per giorno'
+          max_ore = 'massimo di ore in un giorno'
           censurate = 'ore al pavimento di 2 microgrammi'
           episodi = 'ore con PM10 sopra 100'
           giorni_con_episodio = 'giorni distinti con almeno un episodio';
