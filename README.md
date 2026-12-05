@@ -63,20 +63,19 @@ grafici. Il file e diviso in quattro parti, nell ordine del quaderno: punti 1-5,
 sezione 6, sezioni 7 e 8, sezioni 9-13.
 
 Per eseguirlo servono due file nella stessa cartella: `TRAFFIC.txt` e
-`analisi_traffic.sas`. La prima assegnazione e `%let cartella = /home/&sysuserid;`,
+`analisi_traffic.sas`. La macro variabile che conta e `%let cartella = /home/&sysuserid;`,
 cioe la home dell'utente su un SAS in ambiente Unix come SAS OnDemand for Academics;
 su Windows va cambiata in `%let cartella = C:\cartella;`. Se il percorso e sbagliato
 il programma lo dice subito, perche un `DATA _NULL_` controlla che `TRAFFIC.txt`
-esista e stampa un messaggio esplicito nel log.
+esista e stampa un messaggio esplicito nel log, con il percorso cercato.
 
-La seconda assegnazione e `%let destinazione = INLINE;`. Con `INLINE` il programma
-non apre nessuna destinazione ODS e lascia quella che l'ambiente ha gia: e il
-comportamento giusto sia in SAS Studio sia nel kernel SAS di Jupyter. Aprire una
-seconda destinazione HTML5 a mano su SAS OnDemand non funziona, perche SAS prova a
-scrivere `sashtml2.htm` nella cartella del server applicativo e risponde
-`ERROR: Insufficient authorization to access .../sashtml2.htm`. Con `FILE` il
-programma scrive invece un report HTML (`analisi_traffic.html`) nella propria home,
-che li si puo scrivere.
+Il programma apre una destinazione `ODS HTML` e la chiude alla fine, quindi scrive un
+report completo (`analisi_traffic.html`, con le immagini accanto) dentro `&cartella`:
+si legge anche dopo, e si puo consegnare cosi com e. Non e la destinazione `ODS HTML5`
+che l'ambiente tiene gia aperta: se il programma la chiudesse, SAS OnDemand risponde
+`ERROR: Insufficient authorization to access .../sashtml.htm`, perche il file di
+output di SAS Studio sta in una cartella del server applicativo dove non si puo
+scrivere. Chiudendo solo la destinazione che ha aperto, il problema non si presenta.
 
 Nel kernel SAS del browser, dopo aver caricato i due file nella home, basta una
 cella:

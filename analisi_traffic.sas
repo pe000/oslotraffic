@@ -1,22 +1,19 @@
 options nodate nonumber ls=128 ps=66 missing='.';
 
 %let cartella = /home/&sysuserid;
-%let destinazione = INLINE;
 %let seme = 20240101;
 %let repliche_righe = 100;
 %let repliche_giorni = 100;
 
 data _null_;
     if fileexist("&cartella/TRAFFIC.txt") = 0 then
-        put 'ERRORE: TRAFFIC.txt non si trova in &cartella, cambiare la macro variabile cartella';
+        put "ERRORE: TRAFFIC.txt non si trova in &cartella, cambiare la macro variabile cartella";
 run;
 
 filename traffic "&cartella/TRAFFIC.txt";
 
 ods graphics on / width=16cm;
-%if %upcase(&destinazione) = FILE %then %do;
-    ods html path="&cartella" file="analisi_traffic.html" style=htmlblue;
-%end;
+ods html path="&cartella" gpath="&cartella" file="analisi_traffic.html" style=htmlblue;
 
 title1 'Analisi del dataset TRAFFIC';
 
@@ -45,6 +42,7 @@ data work.traffic;
     set work.ordinato;
     length stagione $9;
     data_mis = '01OCT2001'd + (giorno - 1);
+    format data_mis date9.;
     anno = year(data_mis);
     mese = month(data_mis);
     if mese in (12, 1, 2) then stagione = 'Inverno';
@@ -1834,7 +1832,5 @@ run;
 
 title;
 footnote;
-%if %upcase(&destinazione) = FILE %then %do;
-    ods html close;
-%end;
+ods html close;
 ods graphics off;
