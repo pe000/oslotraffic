@@ -14,17 +14,11 @@ filename traffic "&cartella/TRAFFIC.txt";
     %if %upcase(&destinazione) = FILE %then %do;
         ods html path="&cartella" file="consegna_sas.html" style=htmlblue;
     %end;
-    %else %do;
-        ods html5 style=htmlblue;
-    %end;
 %mend apre_ods;
 
 %macro chiude_ods;
     %if %upcase(&destinazione) = FILE %then %do;
         ods html close;
-    %end;
-    %else %do;
-        ods html5 close;
     %end;
 %mend chiude_ods;
 
@@ -235,44 +229,50 @@ run;
 
     title2 "Punto 4: profili di riga e di colonna, &nome contro PM10";
     proc freq data=work.classi;
-        tables &classe * classe_pm / row col nocol nopercent;
+        tables &classe * classe_pm / row col nopercent;
     run;
 
     proc freq data=work.classi noprint;
-        tables &classe * classe_pm / out=work.ct_&classe expected nopercent norow nocol;
+        tables &classe * classe_pm / out=work.ct_&classe nopercent norow nocol;
     run;
 
     proc sql noprint;
+        create table work.tot_&classe as
+        select sum(count) as n from work.ct_&classe;
         create table work.res_&classe as
-        select a.*, b.tot_riga, c.tot_col, d.n,
-               (a.count - a.expected) / sqrt(a.expected) as pearson,
-               (a.count - a.expected) /
-                   sqrt(a.expected * (1 - b.tot_riga / d.n) * (1 - c.tot_col / d.n)) as adjres
-        from (select * from work.ct_&classe) as a
+        select a.&classe, a.classe_pm, a.count,
+               b.tot_riga, c.tot_col, d.n,
+               b.tot_riga * c.tot_col / d.n as attese,
+               (a.count - b.tot_riga * c.tot_col / d.n) /
+                   sqrt(b.tot_riga * c.tot_col / d.n) as pearson,
+               (a.count - b.tot_riga * c.tot_col / d.n) /
+                   sqrt(b.tot_riga * c.tot_col / d.n *
+                        (1 - b.tot_riga / d.n) * (1 - c.tot_col / d.n)) as adjres
+        from work.ct_&classe as a
         left join (select &classe, sum(count) as tot_riga from work.ct_&classe group by &classe) as b
             on a.&classe = b.&classe
         left join (select classe_pm, sum(count) as tot_col from work.ct_&classe group by classe_pm) as c
             on a.classe_pm = c.classe_pm
-        cross join (select sum(count) as n from work.ct_&classe) as d;
+        cross join work.tot_&classe as d;
     quit;
 
     data work.res2_&classe;
         set work.res_&classe;
         oltre_soglia = (abs(adjres) > probit(1 - 0.05 / 96));
-        label count = 'ore osservate' expected = 'ore attese sotto indipendenza'
+        label count = 'ore osservate' attese = 'ore attese sotto indipendenza'
               pearson = 'residuo di Pearson' adjres = 'residuo aggiustato'
               oltre_soglia = '1 se supera la soglia di Bonferroni';
     run;
 
     title2 "Punto 4: &nome, residuo di Pearson e residuo aggiustato";
     proc print data=work.res2_&classe noobs label;
-        var &classe classe_pm count expected pearson adjres oltre_soglia;
+        var &classe classe_pm count attese pearson adjres oltre_soglia;
     run;
 
 %mend crosstab;
 
-%crosstab(classe=classe_temp, nome=temperatura a 2 m);
-%crosstab(classe=classe_grad, nome=gradiente 25-2 m);
+%crosstab(classe=classe_temp, nome=temperatura);
+%crosstab(classe=classe_grad, nome=gradiente);
 %crosstab(classe=classe_vento, nome=vento);
 
 title2 'Punto 4: analisi descrittiva rispetto ai livelli della classe di PM10';
@@ -303,7 +303,7 @@ quit;
 proc means data=work.classi noprint;
     class classe_pm;
     var auto;
-    output out=work.aov_auto n=quante media=media css=css;
+    output out=work.aov_auto n=quante mean=media css=css;
 run;
 
 proc sql noprint;
@@ -353,9 +353,17 @@ Autunno
 ;
 run;
 
+proc sql noprint;
+    create table work.ore_stagione as
+    select a.stagione, count(b.stagione) as ore
+    from work.stagioni as a
+        left join work.traffic as b on a.stagione = b.stagione
+    group by a.stagione;
+quit;
+
 title2 'Punto 5: quante ore per stagione, comprese le stagioni senza osservazioni';
-proc freq data=work.traffic classdata=work.stagioni;
-    tables stagione / nocum;
+proc print data=work.ore_stagione noobs label;
+    label ore = 'ore osservate' stagione = 'stagione';
 run;
 
 proc sort data=work.traffic out=work.per_stagione;
@@ -372,26 +380,24 @@ quit;
 proc means data=work.per_stagione noprint;
     by stagione;
     var temp2m;
-    output out=work.mom_y(drop=_type_ _freq_) n=n media_y=media_y css_y=syy;
+    output out=work.mom_y(drop=_type_ _freq_) n=n mean=media_y css=syy;
 run;
 
 proc means data=work.per_stagione noprint;
     by stagione;
     var dt_temp;
-    output out=work.mom_x(drop=_type_ _freq_) media_x=media_x css_x=sxx;
+    output out=work.mom_x(drop=_type_ _freq_) mean=media_x css=sxx;
 run;
 
-proc corr data=work.per_stagione noprint outp=work.corr5;
-    by stagione;
-    var temp2m dt_temp;
-run;
-
-data work.r5;
-    set work.corr5;
-    if type = 'CORR' and name = 'dt_temp';
-    r = temp2m;
-    keep stagione r;
-run;
+proc sql noprint;
+    create table work.r5 as
+    select a.stagione,
+           sum((a.temp2m - b.media_y) * (a.dt_temp - c.media_x)) as sxy
+    from work.per_stagione as a
+        left join work.mom_y as b on a.stagione = b.stagione
+        left join work.mom_x as c on a.stagione = c.stagione
+    group by a.stagione;
+quit;
 
 proc sort data=work.r5;
     by stagione;
@@ -400,7 +406,6 @@ run;
 data work.tabella5;
     merge work.mom_y work.mom_x work.r5;
     by stagione;
-    sxy = r * sqrt(sxx * syy);
     pendenza = sxy / sxx;
     intercetta = media_y - pendenza * media_x;
     sse = syy - pendenza * sxy;
@@ -432,34 +437,26 @@ run;
 
 proc means data=work.per_stagione noprint;
     by stagione;
-    var temp2m;
-    output out=work.b_y(drop=_type_ _freq_) std=sd_y;
-run;
-
-proc means data=work.per_stagione noprint;
-    by stagione;
-    var t25;
-    output out=work.b_25(drop=_type_ _freq_) std=sd_25;
-run;
-
-proc corr data=work.per_stagione noprint outp=work.b_corr;
-    by stagione;
     var temp2m t25;
+    output out=work.b_mom(drop=_type_ _freq_) mean=med_y med_25 std=sd_y sd_25;
 run;
 
-data work.b_r;
-    set work.b_corr;
-    if type = 'CORR' and name = 't25';
-    rho = temp2m;
-    keep stagione rho;
-run;
+proc sql noprint;
+    create table work.b_r as
+    select a.stagione,
+           sum((a.temp2m - b.med_y) * (a.t25 - b.med_25)) /
+               sqrt(sum((a.temp2m - b.med_y)**2) * sum((a.t25 - b.med_25)**2)) as rho
+    from work.per_stagione as a
+        left join work.b_mom as b on a.stagione = b.stagione
+    group by a.stagione;
+quit;
 
 proc sort data=work.b_r;
     by stagione;
 run;
 
 data work.benchmark;
-    merge work.b_y work.b_25 work.b_r;
+    merge work.b_mom work.b_r;
     by stagione;
     k = sd_25 / sd_y;
     atteso = (rho * k - 1) / (k**2 + 1 - 2 * rho * k);
