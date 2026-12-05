@@ -1025,35 +1025,43 @@ proc iml; /* distanze euclidee calcolate una volta sola */
     close work.standard;
 
     n = nrow(Z); /* quante ore */
-    MAT = j(n, n, 0); /* matrice delle distanze, per ora vuota */
-    do i = 1 to n - 1; /* solo il triangolo superiore, poi si copia */
-        do jj = i + 1 to n;
-            dist = sqrt(sum((Z[i, ] - Z[jj, ])##2)); /* distanza euclidea fra due righe */
-            MAT[i, jj] = dist;
-            MAT[jj, i] = dist;
+    MAT = j(n, n, 0); /* matrice delle distanze, per ora tutta a zero */
+
+    /* mezza matrice basta: la distanza fra l ora i e l ora j2 e la stessa che fra
+       j2 e i, quindi si riempie il triangolo in alto e poi si ricopia in basso */
+    do i = 1 to n - 1;
+        do j2 = i + 1 to n;
+            distanza = sqrt(sum((Z[i, ] - Z[j2, ])##2));
+            MAT[i, j2] = distanza;
+            MAT[j2, i] = distanza;
         end;
     end;
 
-    start silhouette(g) global(MAT, n); /* modulo, silhouette di una partizione g */
-        s = j(n, 1, 0);
-        livelli = unique(g)`; /* etichette presenti in g */
+    /* per ogni ora: media_dentro e la distanza media dalle altre ore del suo gruppo,
+       media_fuori la distanza media dal gruppo piu vicino fra gli altri. La silhouette
+       vale (media_fuori - media_dentro) diviso il maggiore dei due, cioe uno quando l
+       ora sta ben dentro il suo gruppo e negativo quando starebbe meglio altrove */
+    start silhouette(gruppi) global(MAT, n);
+        risultato = j(n, 1, 0);
+        etichette = unique(gruppi)`;
         do i = 1 to n;
-            idxa = loc(g = g[i]); /* righe dello stesso gruppo, loc torna una riga */
-            na = ncol(idxa) - 1; /* ncol e non nrow, perche loc torna una riga */
-            b = 1e30;
-            do c = 1 to nrow(livelli); /* distanza media dal gruppo piu vicino */
-                if livelli[c] ^= g[i] then do;
-                    idxc = loc(g = livelli[c]);
-                    m = sum(MAT[i, idxc]) / ncol(idxc);
-                    if m < b then b = m;
+            compagni = loc(gruppi = gruppi[i]);
+            quanti_compagni = ncol(compagni) - 1; /* ncol e non nrow, perche loc torna una riga */
+            media_fuori = 1e30;
+            do c = 1 to nrow(etichette);
+                if etichette[c] ^= gruppi[i] then do;
+                    righe_gruppo = loc(gruppi = etichette[c]);
+                    distanza_media = sum(MAT[i, righe_gruppo]) / ncol(righe_gruppo);
+                    if distanza_media < media_fuori then media_fuori = distanza_media;
                 end;
             end;
-            if na > 0 then do; /* a dentro il gruppo, b fuori, formula della silhouette */
-                a = sum(MAT[i, idxa]) / na;
-                if max(a, b) > 0 then s[i] = (b - a) / max(a, b);
+            if quanti_compagni > 0 then do;
+                media_dentro = sum(MAT[i, compagni]) / quanti_compagni;
+                if max(media_dentro, media_fuori) > 0 then
+                    risultato[i] = (media_fuori - media_dentro) / max(media_dentro, media_fuori);
             end;
         end;
-        return(s);
+        return(risultato);
     finish;
 
     use work.tagli; /* le cinque partizioni da valutare */
@@ -1252,11 +1260,13 @@ proc iml; /* tutto il resto calcolato dalla matrice di correlazione */
     carichi = V[, 1:5] * diag(sqrt(lam[1:5])); /* carichi come autovettori per radice dell autovalore */
     punteggi = Z * V[, 1:5]; /* punteggi delle ore sulle cinque componenti */
 
-    invR = inv(R); /* inversa per le correlazioni parziali */
-    radici = 1 / sqrt(vecdiag(invR));
-    parziali = -invR # (radici * radici`); /* correlazioni parziali */
-    R_off = R - diag(vecdiag(R)); /* fuori diagonale, gli uni non contano */
-    parziali = parziali - diag(vecdiag(parziali));
+    invR = inv(R); /* inversa della matrice di correlazione */
+    diagonale = vecdiag(invR); /* diagonale dell inversa, un valore per variabile */
+    radici = 1 / sqrt(diagonale); /* serve un divisore per ogni variabile */
+    prodotto_radici = radici * radici`; /* matrice dei prodotti fra tutti i divisori */
+    parziali = -invR # prodotto_radici; /* correlazioni parziali, termine per termine */
+    R_off = R - diag(vecdiag(R)); /* la matrice di correlazione senza la diagonale */
+    parziali = parziali - diag(vecdiag(parziali)); /* anche qui la diagonale non si guarda */
 
     kmo = sum(R_off##2) / (sum(R_off##2) + sum(parziali##2)); /* KMO complessivo */
 
@@ -1266,19 +1276,21 @@ proc iml; /* tutto il resto calcolato dalla matrice di correlazione */
         msa[i] = num / (num + sum(parziali[i, ]##2));
     end;
 
-    mappe = j(8, 1, 0); /* criterio MAP per k da 0 a 7 */
+    /* criterio MAP: si tolgono k componenti, si guarda quanto rumore resta fuori
+       diagonale e si sceglie il k che lo minimizza */
+    mappe = j(8, 1, 0);
     do k = 0 to 7;
         if k = 0 then residuo = R;
         else do;
-            carico_k = V[, 1:k] * diag(sqrt(lam[1:k]));
-            residuo = R - carico_k * carico_k`;
+            carichi_k = V[, 1:k] * diag(sqrt(lam[1:k]));
+            residuo = R - carichi_k * carichi_k`; /* quello che le k componenti non spiegano */
         end;
-        radici_res = sqrt(vecdiag(residuo));
-        parz = residuo / (radici_res * radici_res`);
+        radici_residuo = sqrt(vecdiag(residuo));
+        residui_parziali = residuo / (radici_residuo * radici_residuo`);
         do i = 1 to p;
-            parz[i, i] = 0;
+            residui_parziali[i, i] = 0;
         end;
-        mappe[k + 1] = sum(parz##2) / (p * (p - 1));
+        mappe[k + 1] = sum(residui_parziali##2) / (p * (p - 1)); /* piu uno perche IML conta da uno */
     end;
 
     call randseed(&seme); /* parallel analysis, seme fisso per riproducibilita */
@@ -1440,7 +1452,7 @@ data work.bartlett; /* test di Bartlett sulle componenti rimaste */
     set work.autovalori end=fine;
     array lam[9] _temporary_; /* gli autovalori restano in memoria */
     retain n_oss &n_ore p_var 9;
-    lam[_n_] = autovalore;
+    lam[_n_] = autovalore; /* le nove righe del dataset riempiono le caselle dell array */
     if fine then do k = 0 to 4;
         s = 0;
         do j = k + 1 to p_var;
