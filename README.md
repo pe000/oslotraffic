@@ -77,6 +77,12 @@ che l'ambiente tiene gia aperta: se il programma la chiudesse, SAS OnDemand risp
 output di SAS Studio sta in una cartella del server applicativo dove non si puo
 scrivere. Chiudendo solo la destinazione che ha aperto, il problema non si presenta.
 
+Nel codice i commenti stanno in fondo alla riga che spiegano, nella forma `* testo;`.
+Dentro `PROC IML` e `PROC SQL` usano invece la forma `/* testo */`, perche li il carattere
+`*` non e un commento: in IML e la moltiplicazione fra matrici, in SQL e un errore di
+sintassi. Nessun commento contiene apostrofi, per la ragione spiegata piu sotto: un apice
+sbilanciato apre una stringa e il commento si mangia le righe che seguono.
+
 Nel kernel SAS del browser, dopo aver caricato i due file nella home, basta una
 cella:
 
